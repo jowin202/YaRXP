@@ -144,6 +144,7 @@ SOURCES += \
     events/eventdslserializer.cpp \
     events/eventscriptserializer.cpp \
     events/commands/moveroutedialog.cpp \
+    export/aiexporter.cpp \
     export/godotexporter.cpp \
     import/importdialog.cpp \
     import/importscreenshotdialog.cpp \
@@ -284,6 +285,7 @@ HEADERS += \
     events/eventdslserializer.h \
     events/eventscriptserializer.h \
     events/commands/moveroutedialog.h \
+    export/aiexporter.h \
     export/godotexporter.h \
     import/importdialog.h \
     import/importscreenshotdialog.h \

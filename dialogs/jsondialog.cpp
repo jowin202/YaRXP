@@ -27,6 +27,7 @@ JsonDialog::JsonDialog(Kind kind, QJsonObject obj, Importer importer, QWidget *p
     //tile options only make sense for maps
     this->ui->check_tiles->setVisible(kind == MAP);
     this->ui->check_rows->setVisible(kind == MAP);
+    this->ui->button_ai_package->setVisible(false); //see set_package_exporter
 
     connect(this->ui->check_tiles, &QCheckBox::toggled, this, &JsonDialog::update_text);
     connect(this->ui->check_rows, &QCheckBox::toggled, this, &JsonDialog::update_text);
@@ -40,7 +41,13 @@ JsonDialog::~JsonDialog()
     delete ui;
 }
 
-void JsonDialog::update_text()
+void JsonDialog::set_package_exporter(PackageExporter exporter)
+{
+    this->package_exporter = exporter;
+    this->ui->button_ai_package->setVisible(exporter != nullptr);
+}
+
+QByteArray JsonDialog::generate_json()
 {
     QJsonObject out = this->obj;
     if (this->kind == MAP)
@@ -49,11 +56,16 @@ void JsonDialog::update_text()
             out.remove("@data");
         else if (this->ui->check_rows->isChecked())
             out = map_to_readable(out);
-        this->ui->check_rows->setEnabled(this->ui->check_tiles->isChecked());
     }
 
     QJsonDocument::JsonFormat format = this->ui->check_compact->isChecked() ? QJsonDocument::Compact : QJsonDocument::Indented;
-    QByteArray json = QJsonDocument(out).toJson(format);
+    return QJsonDocument(out).toJson(format);
+}
+
+void JsonDialog::update_text()
+{
+    this->ui->check_rows->setEnabled(this->ui->check_tiles->isChecked());
+    QByteArray json = this->generate_json();
     this->ui->edit->setPlainText(QString::fromUtf8(json));
 
     QString info = QString("%1 characters. ").arg(json.size());
@@ -132,6 +144,29 @@ void JsonDialog::on_button_reset_clicked()
 void JsonDialog::on_button_close_clicked()
 {
     this->close();
+}
+
+void JsonDialog::on_button_ai_package_clicked()
+{
+    if (!this->package_exporter) return;
+
+    QSettings settings;
+    QString dir = settings.value("ai_package_dir", QDir::homePath()).toString();
+    dir = QFileDialog::getExistingDirectory(this, "Save AI Package to (empty) Folder", dir);
+    if (dir.isEmpty()) return;
+
+    //generated from the map, not from the text field (which might contain an unsaved AI answer)
+    QString error = this->package_exporter(dir, this->generate_json());
+    if (!error.isEmpty())
+    {
+        QMessageBox::critical(this, "AI Package", error);
+        return;
+    }
+    settings.setValue("ai_package_dir", dir);
+    QMessageBox::information(this, "AI Package",
+        "Saved to " + QDir::toNativeSeparators(dir) + "\n\n"
+        "Give the AI all files of this folder (README.md explains them) and tell it what to change. "
+        "Import the answer with \"Paste from Clipboard\" or \"Load from File\" and \"Import into Map\".");
 }
 
 bool JsonDialog::parse(QJsonObject *result)

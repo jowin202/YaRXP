@@ -496,8 +496,10 @@ QString MapView::import_map_json(QJsonObject imported)
 
     //merge: keys of the import replace the ones of the map, all others are kept
     QJsonObject map = mc.current_map()->object();
+    //keys like "_context" or "layers_format" are no RPG::Map attributes and must not end up in the map file
     for (auto it = imported.begin(); it != imported.end(); ++it)
-        map.insert(it.key(), it.value());
+        if (it.key().startsWith('@'))
+            map.insert(it.key(), it.value());
 
     int width = map.value("@width").toInt();
     int height = map.value("@height").toInt();

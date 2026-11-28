@@ -6,6 +6,7 @@
 #include "RXIO2/iorgssad.h"
 
 #include"export/godotexporter.h"
+#include "export/aiexporter.h"
 
 #include "PBS/pbseditor.h"
 #include "dialogs/searcheventdialog.h"
@@ -625,5 +626,10 @@ void MainWindow::on_actionMap_JSON_triggered()
             this->ui->tilesetView->set_tileset(view->get_mc()->get_jsonvalue("@tileset_id").toInt());
         return error;
     }, this);
+    dialog.set_package_exporter([=](QString dir, QByteArray map_json) -> QString {
+        if (view->get_mc()->get_current_map_id() != map_id)
+            return "The map has been changed in the meantime.";
+        return AIExporter(view->get_mc()).export_package(dir, map_json);
+    });
     dialog.exec();
 }

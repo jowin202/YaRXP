@@ -140,6 +140,8 @@ public:
     void fill_list(QListWidget *list, int type, bool shownum, int chars);
     void fill_combo(QComboBox *box, int type, bool shownum, int chars);
     QString get_object_name(int type, int id);
+    int get_object_count(int type) { return files[type]->array().count(); } //including the empty entry 0
+    QJsonObject get_system() { return system_file.object(); }
     int get_object_price(int type, int id);
 
 private:

@@ -127,6 +127,18 @@ instead of one long flat array. Both formats can be imported.</string>
       </widget>
      </item>
      <item>
+      <widget class="QPushButton" name="button_ai_package">
+       <property name="toolTip">
+        <string>Saves a folder for an AI: map.json, map.png with coordinate grid,
+passability as text, tileset with tile ids, names of switches/variables/items, README.
+The answer of the AI can be imported with Paste or Load from File.</string>
+       </property>
+       <property name="text">
+        <string>Save AI Package...</string>
+       </property>
+      </widget>
+     </item>
+     <item>
       <spacer name="spacer_buttons">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>
