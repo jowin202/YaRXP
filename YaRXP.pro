@@ -51,6 +51,7 @@ SOURCES += \
     dialogs/imagechooserdialog.cpp \
     dialogs/imagedialog.cpp \
     dialogs/imagedisplaywidget.cpp \
+    dialogs/jsondialog.cpp \
     dialogs/listdialog.cpp \
     dialogs/maplocationarea.cpp \
     dialogs/maplocationfinderdialog.cpp \
@@ -190,6 +191,7 @@ HEADERS += \
     dialogs/imagechooserdialog.h \
     dialogs/imagedialog.h \
     dialogs/imagedisplaywidget.h \
+    dialogs/jsondialog.h \
     dialogs/listdialog.h \
     dialogs/maplocationarea.h \
     dialogs/maplocationfinderdialog.h \
@@ -310,6 +312,7 @@ FORMS += \
     dialogs/combodialog.ui \
     dialogs/imagechooserdialog.ui \
     dialogs/imagedialog.ui \
+    dialogs/jsondialog.ui \
     dialogs/listdialog.ui \
     dialogs/maplocationfinderdialog.ui \
     dialogs/mappropertiesdialog.ui \

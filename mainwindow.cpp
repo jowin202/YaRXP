@@ -9,6 +9,7 @@
 
 #include "PBS/pbseditor.h"
 #include "dialogs/searcheventdialog.h"
+#include "dialogs/jsondialog.h"
 #include "RXIO2/rxexception.h"
 
 
@@ -604,3 +605,25 @@ void MainWindow::on_actionSearch_triggered()
     dialog->show();
 }
 
+
+
+void MainWindow::on_actionMap_JSON_triggered()
+{
+    MapView *view = this->ui->mapView;
+    if (!view->get_mc()->current_map_is_valid())
+    {
+        QMessageBox::information(this, "Map JSON", "Please open a map first.");
+        return;
+    }
+    int map_id = view->get_mc()->get_current_map_id();
+
+    JsonDialog dialog(JsonDialog::MAP, view->export_map_json(), [=](QJsonObject obj) -> QString {
+        if (view->get_mc()->get_current_map_id() != map_id)
+            return "The map has been changed in the meantime.";
+        QString error = view->import_map_json(obj);
+        if (error.isEmpty()) //tileset might have changed
+            this->ui->tilesetView->set_tileset(view->get_mc()->get_jsonvalue("@tileset_id").toInt());
+        return error;
+    }, this);
+    dialog.exec();
+}

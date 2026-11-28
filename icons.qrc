@@ -27,5 +27,6 @@
         <file>icons/bxs-down-arrow-alt.svg</file>
         <file>icons/bx-circle.svg</file>
         <file>icons/bx-search.svg</file>
+        <file>icons/bx-code-curly.svg</file>
     </qresource>
 </RCC>

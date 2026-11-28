@@ -4,6 +4,7 @@
 #include "eventpage.h"
 #include "RXIO2/rpgmapcontroller.h"
 #include "RXIO2/rpgdb.h"
+#include "dialogs/jsondialog.h"
 
 #include <QMessageBox>
 
@@ -146,3 +147,58 @@ void EventDialog::on_button_paste_clicked()
     this->do_numbers_of_tabs_right();
 }
 
+
+
+QJsonObject EventDialog::current_event()
+{
+    QJsonObject event = this->event;
+    QJsonArray pages;
+    for (int i = 0; i < this->ui->tab_widget->count(); i++)
+        pages.append(((EventPage*)this->ui->tab_widget->widget(i))->getPage());
+    event.insert("@pages", pages);
+    event.insert("@name", this->ui->line_name->text());
+    return event;
+}
+
+void EventDialog::set_pages(QJsonArray pages)
+{
+    while (this->ui->tab_widget->count() > 0)
+    {
+        QWidget *page = this->ui->tab_widget->widget(0);
+        this->ui->tab_widget->removeTab(0);
+        page->deleteLater();
+    }
+    for (int i = 0; i < pages.count(); i++)
+        this->ui->tab_widget->addTab(new EventPage(pages.at(i).toObject(), mc), QString());
+    this->do_numbers_of_tabs_right();
+    this->ui->tab_widget->setCurrentIndex(0);
+}
+
+void EventDialog::on_button_json_clicked()
+{
+    JsonDialog dialog(JsonDialog::EVENT, this->current_event(), [=](QJsonObject obj) -> QString {
+        QJsonArray pages;
+        if (obj.contains("@pages"))
+        {
+            if (!obj.value("@pages").isArray() || obj.value("@pages").toArray().isEmpty())
+                return "@pages has to be a non-empty array.";
+            pages = JsonDialog::normalize_event(obj).value("@pages").toArray();
+        }
+        else if (obj.contains("@list"))
+        {
+            //a single page: replaces the current page
+            QJsonArray current = this->current_event().value("@pages").toArray();
+            int index = qMax(0, this->ui->tab_widget->currentIndex());
+            current.replace(index, JsonDialog::normalize_page(obj));
+            pages = current;
+        }
+        else
+            return "The JSON has to be an event (with @pages) or a single event page (with @list).";
+
+        this->set_pages(pages);
+        if (obj.contains("@name"))
+            this->ui->line_name->setText(obj.value("@name").toString());
+        return QString();
+    }, this);
+    dialog.exec();
+}

@@ -106,6 +106,8 @@ private slots:
 
     void on_actionSearch_triggered();
 
+    void on_actionMap_JSON_triggered();
+
 private:
     bool save_project(); //shows an error message on failure
     bool maybe_save(); //asks to save, returns false if the user cancelled (or saving failed)

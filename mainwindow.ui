@@ -194,6 +194,8 @@
     <addaction name="actionCrop_Right"/>
     <addaction name="actionCrop_Up"/>
     <addaction name="actionCrop_Down"/>
+    <addaction name="separator"/>
+    <addaction name="actionMap_JSON"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
@@ -233,6 +235,7 @@
    <addaction name="actionPen"/>
    <addaction name="actionSelect"/>
    <addaction name="separator"/>
+   <addaction name="actionMap_JSON"/>
   </widget>
   <action name="actionNew">
    <property name="text">
@@ -708,6 +711,18 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+F</string>
+   </property>
+  </action>
+  <action name="actionMap_JSON">
+   <property name="icon">
+    <iconset resource="icons.qrc">
+     <normaloff>:/icons/icons/bx-code-curly.svg</normaloff>:/icons/icons/bx-code-curly.svg</iconset>
+   </property>
+   <property name="text">
+    <string>Map JSON Import/Export</string>
+   </property>
+   <property name="toolTip">
+    <string>Export the current map (incl. events) as JSON or import it</string>
    </property>
   </action>
  </widget>

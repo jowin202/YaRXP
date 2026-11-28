@@ -3,6 +3,7 @@
 #include "maptile.h"
 #include "mapselectrectangle.h"
 #include "events/eventdialog.h"
+#include "dialogs/jsondialog.h"
 
 
 #include "RXIO2/rpgdb.h"
@@ -473,4 +474,81 @@ void MapView::redraw()
         this->rectangle = new MapRectangle(w,h);
         this->scene()->addItem(this->rectangle);
     }
+}
+
+QJsonObject MapView::export_map_json()
+{
+    if (!mc.current_map_is_valid()) return QJsonObject();
+
+    //a floating selection is not part of the map data yet
+    if (this->select_rectangle != 0)
+    {
+        this->select_rectangle->save_to_map();
+        this->kill_select_rectangle();
+        this->scene()->update();
+    }
+    return mc.current_map()->object();
+}
+
+QString MapView::import_map_json(QJsonObject imported)
+{
+    if (!mc.current_map_is_valid()) return "No map is open.";
+
+    //merge: keys of the import replace the ones of the map, all others are kept
+    QJsonObject map = mc.current_map()->object();
+    for (auto it = imported.begin(); it != imported.end(); ++it)
+        map.insert(it.key(), it.value());
+
+    int width = map.value("@width").toInt();
+    int height = map.value("@height").toInt();
+    if (width <= 0 || height <= 0)
+        return "@width and @height have to be positive.";
+
+    QJsonObject data = map.value("@data").toObject();
+    if (imported.contains("@data"))
+    {
+        //size given only in @data -> take it over
+        if (!imported.contains("@width")) { width = data.value("x").toInt(); map.insert("@width", width); }
+        if (!imported.contains("@height")) { height = data.value("y").toInt(); map.insert("@height", height); }
+    }
+    if (data.value("x").toInt() != width || data.value("y").toInt() != height)
+        return QString("Size of @data (%1 x %2) does not match @width/@height (%3 x %4).")
+                .arg(data.value("x").toInt()).arg(data.value("y").toInt()).arg(width).arg(height);
+    if (data.value("z").toInt() != 3)
+        return QString("@data needs 3 layers, found %1.").arg(data.value("z").toInt());
+    if (data.value("values").toArray().count() != width*height*3)
+        return QString("@data contains %1 tiles, expected %2 (%3 x %4 x 3).")
+                .arg(data.value("values").toArray().count()).arg(width*height*3).arg(width).arg(height);
+
+    if (!map.value("@events").isObject())
+        return "@events has to be an object (event id -> event).";
+    QJsonObject events = map.value("@events").toObject();
+    QJsonObject fixed_events;
+    fixed_events.insert("RXClass", "dictionary");
+    for (auto it = events.begin(); it != events.end(); ++it)
+    {
+        if (it.key() == "RXClass") continue;
+        bool ok;
+        int id = it.key().toInt(&ok);
+        if (!ok || id <= 0)
+            return QString("Invalid event key \"%1\", keys have to be the event id.").arg(it.key());
+        QJsonObject event = it.value().toObject();
+        if (event.contains("@id") && event.value("@id").toInt() != id)
+            return QString("Event \"%1\" has @id %2, the key has to be the same as @id.").arg(it.key()).arg(event.value("@id").toInt());
+        event.insert("@id", id);
+        int x = event.value("@x").toInt(-1);
+        int y = event.value("@y").toInt(-1);
+        if (x < 0 || y < 0 || x >= width || y >= height)
+            return QString("Event %1 is outside of the map (%2,%3).").arg(id).arg(x).arg(y);
+        fixed_events.insert(it.key(), JsonDialog::normalize_event(event));
+    }
+    map.insert("@events", fixed_events);
+
+    this->undo.push(mc.get_current_map_id(), mc.current_map()->object());
+    if (this->select_rectangle != 0)
+        this->kill_select_rectangle();
+    mc.current_map()->setObject(map);
+    mc.setMap(mc.get_current_map_id()); //reload tileset images, the tileset might have changed
+    this->redraw();
+    return QString();
 }

@@ -98,6 +98,10 @@ public:
 
     RPGMapController *get_mc() { return &this->mc; } //for editor dialog event handling in troops and common events
 
+    //json export/import of the whole map (see JsonDialog)
+    QJsonObject export_map_json();
+    QString import_map_json(QJsonObject imported); //returns an error message, empty on success
+
     //forget the current map (e.g. when it gets deleted or another project is opened)
     void close_map(bool clear_undo);
     //called before a map gets deleted
