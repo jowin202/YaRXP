@@ -28,5 +28,6 @@
         <file>icons/bx-circle.svg</file>
         <file>icons/bx-search.svg</file>
         <file>icons/bx-code-curly.svg</file>
+        <file>icons/yarxp.svg</file>
     </qresource>
 </RCC>

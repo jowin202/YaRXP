@@ -10,6 +10,10 @@ CONFIG(debug, debug|release) {
 
 CONFIG += c++17 # Qt 6 requires C++17
 
+# application icon (generated from icons/yarxp.svg)
+win32: RC_ICONS = icons/yarxp.ico   # embedded into the .exe (explorer, taskbar)
+macx: ICON = icons/yarxp.icns       # copied into the .app bundle (Finder, Dock)
+
 # The following define makes your compiler emit warnings if you use
 # any Qt feature that has been marked deprecated (the exact warnings
 # depend on your compiler). Please consult the documentation of the

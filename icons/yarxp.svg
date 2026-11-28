@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- YaRXP logo: a tile map with a sword (RPG map editor) -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4459c0"/>
+      <stop offset="1" stop-color="#1a2150"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#c3cde3"/>
+      <stop offset="1" stop-color="#c3cde3"/>
+    </linearGradient>
+  </defs>
+
+  <!-- background: rounded square, 32px margin like macOS app icons -->
+  <rect x="32" y="32" width="448" height="448" rx="100" fill="url(#bg)"/>
+
+  <!-- tile map 3 x 3 -->
+  <g transform="translate(108 108)">
+    <rect x="0"   y="0"   width="94" height="94" rx="8" fill="#5cb85c"/>
+    <rect x="100" y="0"   width="94" height="94" rx="8" fill="#3d9a4a"/>
+    <rect x="200" y="0"   width="94" height="94" rx="8" fill="#5cb85c"/>
+    <rect x="0"   y="100" width="94" height="94" rx="8" fill="#d9b26f"/>
+    <rect x="100" y="100" width="94" height="94" rx="8" fill="#d9b26f"/>
+    <rect x="200" y="100" width="94" height="94" rx="8" fill="#d9b26f"/>
+    <rect x="0"   y="200" width="94" height="94" rx="8" fill="#4a90d9"/>
+    <rect x="100" y="200" width="94" height="94" rx="8" fill="#5cb85c"/>
+    <rect x="200" y="200" width="94" height="94" rx="8" fill="#3d9a4a"/>
+    <!-- texture -->
+    <rect x="18"  y="20"  width="16" height="16" fill="#80d080"/>
+    <rect x="56"  y="54"  width="16" height="16" fill="#80d080"/>
+    <rect x="222" y="58"  width="16" height="16" fill="#80d080"/>
+    <rect x="120" y="22"  width="16" height="16" fill="#58b562"/>
+    <rect x="20"  y="236" width="44" height="10" rx="5" fill="#8cc4f2"/>
+    <rect x="40"  y="258" width="34" height="10" rx="5" fill="#8cc4f2"/>
+    <rect x="160" y="236" width="16" height="16" fill="#80d080"/>
+    <rect x="252" y="250" width="16" height="16" fill="#58b562"/>
+  </g>
+
+  <!-- sword, diagonal through the center, tip to the top right -->
+  <g transform="rotate(45 256 256)">
+    <!-- blade (tip at y=58) -->
+    <path d="M256 58 L282 98 L282 300 L230 300 L230 98 Z" fill="url(#blade)" stroke="#11173a" stroke-width="12" stroke-linejoin="round"/>
+    <!-- guard -->
+    <rect x="186" y="296" width="140" height="32" rx="16" fill="#f2c14e" stroke="#11173a" stroke-width="12"/>
+    <!-- grip -->
+    <rect x="241" y="326" width="30" height="66" fill="#8a4b2a" stroke="#11173a" stroke-width="12"/>
+    <!-- pommel -->
+    <circle cx="256" cy="410" r="22" fill="#f2c14e" stroke="#11173a" stroke-width="12"/>
+  </g>
+</svg>
