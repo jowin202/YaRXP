@@ -17,20 +17,22 @@
 #include <QFileSystemWatcher>
 #include <QTimer>
 #include <QTime>
+#include <QCloseEvent>
+#include <QRegularExpression>
 
-JsonDialog::JsonDialog(Kind kind, QJsonObject obj, Importer importer, QWidget *parent)
-    : QDialog(parent), ui(new Ui::JsonDialog), kind(kind), obj(obj), importer(importer)
+//a package folder is only deleted if it contains this file (never delete foreign folders)
+static const char *PACKAGE_MARKER = ".yarxp_ai_package";
+
+JsonDialog::JsonDialog(QJsonObject obj, Importer importer, QWidget *parent)
+    : QDialog(parent), ui(new Ui::JsonDialog), obj(obj), importer(importer)
 {
     ui->setupUi(this);
 
-    this->setWindowTitle(kind == MAP ? "YaRXP - Map JSON" : "YaRXP - Event JSON");
-    this->ui->button_import->setText(kind == MAP ? "Import into Map" : "Import into Event");
     this->ui->edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-
-    //tile options only make sense for maps
-    this->ui->check_tiles->setVisible(kind == MAP);
-    this->ui->check_rows->setVisible(kind == MAP);
-    this->ui->button_ai_package->setVisible(false); //see set_package_exporter
+    //see set_package_exporter
+    this->ui->button_ai_package->setVisible(false);
+    this->ui->button_ai_folder->setVisible(false);
+    this->ui->button_stop_watch->setEnabled(false);
 
     //AIs (and editors) often write files in several steps or via rename -> wait until it is quiet
     this->watcher = new QFileSystemWatcher(this);
@@ -39,7 +41,7 @@ JsonDialog::JsonDialog(Kind kind, QJsonObject obj, Importer importer, QWidget *p
     this->watch_timer->setInterval(800);
     connect(this->watcher, &QFileSystemWatcher::fileChanged, this->watch_timer, qOverload<>(&QTimer::start));
     connect(this->watcher, &QFileSystemWatcher::directoryChanged, this->watch_timer, qOverload<>(&QTimer::start));
-    connect(this->watch_timer, &QTimer::timeout, this, &JsonDialog::check_watched_file);
+    connect(this->watch_timer, &QTimer::timeout, this, &JsonDialog::check_watched_files);
 
     connect(this->ui->check_tiles, &QCheckBox::toggled, this, &JsonDialog::update_text);
     connect(this->ui->check_rows, &QCheckBox::toggled, this, &JsonDialog::update_text);
@@ -50,13 +52,23 @@ JsonDialog::JsonDialog(Kind kind, QJsonObject obj, Importer importer, QWidget *p
 
 JsonDialog::~JsonDialog()
 {
+    //no import here: when the main window is destroyed, the map view might be gone already
+    this->stop_watching(false);
     delete ui;
 }
 
-void JsonDialog::set_package_exporter(PackageExporter exporter)
+void JsonDialog::closeEvent(QCloseEvent *event)
 {
+    this->stop_watching(true);
+    QDialog::closeEvent(event);
+}
+
+void JsonDialog::set_package_exporter(int map_id, PackageExporter exporter)
+{
+    this->package_map_id = map_id;
     this->package_exporter = exporter;
     this->ui->button_ai_package->setVisible(exporter != nullptr);
+    this->ui->button_ai_folder->setVisible(exporter != nullptr);
 }
 
 void JsonDialog::set_source(Source source)
@@ -64,19 +76,20 @@ void JsonDialog::set_source(Source source)
     this->source = source;
 }
 
-QByteArray JsonDialog::generate_json()
+QJsonObject JsonDialog::generate_object()
 {
     QJsonObject out = this->obj;
-    if (this->kind == MAP)
-    {
-        if (!this->ui->check_tiles->isChecked())
-            out.remove("@data");
-        else if (this->ui->check_rows->isChecked())
-            out = map_to_readable(out);
-    }
+    if (!this->ui->check_tiles->isChecked())
+        out.remove("@data");
+    else if (this->ui->check_rows->isChecked())
+        out = map_to_readable(out);
+    return out;
+}
 
+QByteArray JsonDialog::generate_json()
+{
     QJsonDocument::JsonFormat format = this->ui->check_compact->isChecked() ? QJsonDocument::Compact : QJsonDocument::Indented;
-    return QJsonDocument(out).toJson(format);
+    return QJsonDocument(this->generate_object()).toJson(format);
 }
 
 void JsonDialog::update_text()
@@ -85,14 +98,9 @@ void JsonDialog::update_text()
     QByteArray json = this->generate_json();
     this->ui->edit->setPlainText(QString::fromUtf8(json));
 
-    QString info = QString("%1 characters. ").arg(json.size());
-    if (this->kind == MAP)
-        info += "Import merges: keys contained in the JSON replace the ones of the map, missing keys stay unchanged. "
-                "Can be undone with Undo.";
-    else
-        info += "Import replaces name and pages of the event (id and position are kept). "
-                "Click Ok/Apply in the event dialog afterwards to save it.";
-    this->ui->label_info->setText(info);
+    this->ui->label_info->setText(QString("%1 characters. ").arg(json.size()) +
+        "Import merges: keys contained in the JSON replace the ones of the map, missing keys stay unchanged. "
+        "Can be undone with Undo.");
 }
 
 void JsonDialog::on_button_copy_clicked()
@@ -163,51 +171,27 @@ void JsonDialog::on_button_close_clicked()
     this->close();
 }
 
-void JsonDialog::on_button_ai_package_clicked()
-{
-    if (!this->package_exporter) return;
 
-    QSettings settings;
-    QString dir = settings.value("ai_package_dir", QDir::homePath()).toString();
-    dir = QFileDialog::getExistingDirectory(this, "Save AI Package to (empty) Folder", dir);
-    if (dir.isEmpty()) return;
+// ---------------------------------------------------------------------------
+// AI package folder
+// ---------------------------------------------------------------------------
 
-    //generated from the map, not from the text field (which might contain an unsaved AI answer)
-    QString error = this->package_exporter(dir, this->generate_json());
-    if (!error.isEmpty())
-    {
-        QMessageBox::critical(this, "AI Package", error);
-        return;
-    }
-    settings.setValue("ai_package_dir", dir);
-
-    if (this->kind == MAP)
-    {
-        QMessageBox::StandardButton answer = QMessageBox::question(this, "AI Package",
-            "Saved to " + QDir::toNativeSeparators(dir) + "\n\n"
-            "Give the AI all files of this folder (README.md explains them) and tell it what to change.\n\n"
-            "Watch the folder live? Every time map.json is saved with changes, it is imported automatically "
-            "(as long as this dialog is open).",
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-        if (answer == QMessageBox::Yes)
-        {
-            this->stop_watching(QString());
-            this->start_watching(dir);
-        }
-        return;
-    }
-    QMessageBox::information(this, "AI Package",
-        "Saved to " + QDir::toNativeSeparators(dir) + "\n\n"
-        "Give the AI all files of this folder (README.md explains them) and tell it what to change. "
-        "Import the answer with \"Paste from Clipboard\" or \"Load from File\" and \"Import into Map\".");
-}
-
-//reads map.json of the folder, converted to the internal format; returns an error message
-static QString read_map_json(QString path, QJsonObject *result)
+static bool write_file(QString path, QByteArray content)
 {
     QFile file(path);
-    if (!file.exists()) return "map.json not found";
-    if (!file.open(QIODevice::ReadOnly)) return "map.json not readable";
+    if (!file.open(QIODevice::WriteOnly)) return false;
+    bool ok = file.write(content) == content.size();
+    file.close();
+    return ok;
+}
+
+//reads a json object; returns an error message
+static QString read_json_object(QString path, QJsonObject *result)
+{
+    QString name = QFileInfo(path).fileName();
+    QFile file(path);
+    if (!file.exists()) return name + " not found";
+    if (!file.open(QIODevice::ReadOnly)) return name + " not readable";
     QByteArray json = file.readAll();
     file.close();
 
@@ -216,92 +200,226 @@ static QString read_map_json(QString path, QJsonObject *result)
     if (err.error != QJsonParseError::NoError)
     {
         int line = json.left(err.offset).count('\n') + 1;
-        return QString("map.json invalid: %1 (line %2)").arg(err.errorString()).arg(line);
+        return QString("%1 invalid: %2 (line %3)").arg(name, err.errorString()).arg(line);
     }
-    if (!doc.isObject()) return "map.json is no object";
-
-    QString error;
-    QJsonObject obj = JsonDialog::map_from_readable(doc.object(), &error);
-    if (!error.isEmpty()) return error;
-    *result = obj;
+    if (!doc.isObject()) return name + " is no object";
+    *result = doc.object();
     return QString();
 }
 
-bool JsonDialog::start_watching(QString dir)
+//map.json + events/*.json -> map in the internal format; returns an error message
+static QString read_package(QString dir, QJsonObject *result)
 {
-    QString path = QDir(dir).filePath("map.json");
-    //the current content is the baseline, only later changes are imported
-    QJsonObject baseline;
-    QString error = read_map_json(path, &baseline);
+    QJsonObject map;
+    QString error = read_json_object(QDir(dir).filePath("map.json"), &map);
+    if (!error.isEmpty()) return error;
+    map = JsonDialog::map_from_readable(map, &error);
+    if (!error.isEmpty()) return "map.json: " + error;
+
+    QDir events_dir(QDir(dir).filePath("events"));
+    if (!events_dir.exists()) return "folder events not found";
+
+    QJsonObject events;
+    events.insert("RXClass", "dictionary");
+    static const QRegularExpression digits("(\\d+)");
+    for (const QString &name : events_dir.entryList({"*.json"}, QDir::Files, QDir::Name))
+    {
+        QJsonObject event;
+        error = read_json_object(events_dir.filePath(name), &event);
+        if (!error.isEmpty()) return "events/" + error;
+
+        //the id inside the file counts, the file name is only the fallback
+        int id = event.value("@id").toInt();
+        if (id <= 0)
+        {
+            QRegularExpressionMatch m = digits.match(name);
+            id = m.hasMatch() ? m.captured(1).toInt() : 0;
+        }
+        if (id <= 0) return "events/" + name + ": no @id";
+        if (events.contains(QString::number(id)))
+            return QString("events/%1: event id %2 is used twice").arg(name).arg(id);
+        event.insert("@id", id);
+        events.insert(QString::number(id), event);
+    }
+    map.insert("@events", events);
+
+    *result = map;
+    return QString();
+}
+
+QString JsonDialog::choose_base_dir()
+{
+    QSettings settings;
+    QString dir = settings.value("ai_package_base_dir", QDir::homePath()).toString();
+    dir = QFileDialog::getExistingDirectory(this,
+        "Folder for AI packages (a subfolder per map is created inside)", dir);
+    if (!dir.isEmpty())
+        settings.setValue("ai_package_base_dir", dir);
+    return dir;
+}
+
+void JsonDialog::on_button_ai_folder_clicked()
+{
+    this->choose_base_dir();
+}
+
+bool JsonDialog::remove_package_dir(QString dir)
+{
+    if (dir.isEmpty() || !QDir(dir).exists()) return true;
+    if (!QFile::exists(QDir(dir).filePath(PACKAGE_MARKER))) return false; //not created by us
+    return QDir(dir).removeRecursively();
+}
+
+QString JsonDialog::write_package(QString dir)
+{
+    QDir d(dir);
+    if (d.exists() && !remove_package_dir(dir)) //left over e.g. after a crash
+        return "The folder " + QDir::toNativeSeparators(dir) + " already exists and was not created by YaRXP.";
+    if (!d.mkpath("events"))
+        return "Could not create " + QDir::toNativeSeparators(dir);
+    write_file(d.filePath(PACKAGE_MARKER), "This folder is deleted by YaRXP when watching stops.\n");
+
+    QJsonObject map = this->generate_object();
+    QJsonObject events = map.value("@events").toObject();
+    map.remove("@events");
+
+    QJsonDocument::JsonFormat format = this->ui->check_compact->isChecked() ? QJsonDocument::Compact : QJsonDocument::Indented;
+    if (!write_file(d.filePath("map.json"), QJsonDocument(map).toJson(format)))
+        return "Could not write map.json";
+
+    for (auto it = events.begin(); it != events.end(); ++it)
+    {
+        if (it.key() == "RXClass") continue;
+        QString name = QString("events/EV%1.json").arg(it.key().toInt(), 3, 10, QChar('0'));
+        if (!write_file(d.filePath(name), QJsonDocument(it.value().toObject()).toJson(QJsonDocument::Indented)))
+            return "Could not write " + name;
+    }
+
+    return this->package_exporter(dir);
+}
+
+void JsonDialog::on_button_ai_package_clicked()
+{
+    if (!this->package_exporter) return;
+
+    QSettings settings;
+    QString base = settings.value("ai_package_base_dir").toString();
+    if (base.isEmpty() || !QDir(base).exists())
+        base = this->choose_base_dir();
+    if (base.isEmpty()) return;
+
+    QString dir = QDir(base).filePath(QString::number(this->package_map_id));
+
+    //a new export replaces the old package (pending changes are imported first)
+    this->stop_watching(true);
+
+    QString error = this->write_package(dir);
     if (!error.isEmpty())
     {
-        QMessageBox::critical(this, "AI Package", error + "\n" + QDir::toNativeSeparators(path));
-        return false;
+        QMessageBox::critical(this, "Export for AI", error);
+        return;
+    }
+    this->start_watching(dir);
+}
+
+void JsonDialog::on_button_stop_watch_clicked()
+{
+    this->stop_watching(true);
+}
+
+void JsonDialog::start_watching(QString dir)
+{
+    //the current content is the baseline, only later changes are imported
+    QJsonObject baseline;
+    QString error = read_package(dir, &baseline);
+    if (!error.isEmpty())
+    {
+        QMessageBox::critical(this, "Export for AI", error + "\n" + QDir::toNativeSeparators(dir));
+        remove_package_dir(dir);
+        return;
     }
 
     this->watch_dir = dir;
     this->watch_last = baseline;
     this->rewatch();
-    this->ui->label_watch->setText("Watching " + QDir::toNativeSeparators(path));
-    return true;
+    this->ui->button_stop_watch->setEnabled(true);
+    this->ui->label_watch->setText("Watching " + QDir::toNativeSeparators(dir));
 }
 
-void JsonDialog::stop_watching(QString status)
+void JsonDialog::stop_watching(bool import_pending)
 {
+    if (this->watch_dir.isEmpty()) return;
+
+    //changes within the last moment have not been imported yet
+    if (import_pending)
+        this->check_watched_files();
+
     this->watch_timer->stop();
     if (!this->watcher->files().isEmpty()) this->watcher->removePaths(this->watcher->files());
     if (!this->watcher->directories().isEmpty()) this->watcher->removePaths(this->watcher->directories());
+
+    QString dir = this->watch_dir;
     this->watch_dir.clear();
-    this->ui->label_watch->setText(status);
+    this->watch_last = QJsonObject();
+    this->ui->button_stop_watch->setEnabled(false);
+    if (remove_package_dir(dir))
+        this->ui->label_watch->setText("Stopped watching, folder deleted");
+    else
+        this->ui->label_watch->setText("Stopped watching, could not delete " + QDir::toNativeSeparators(dir));
 }
 
 void JsonDialog::rewatch()
 {
-    //files replaced by rename drop out of the watcher -> add them again
-    QString path = QDir(this->watch_dir).filePath("map.json");
-    if (!this->watcher->directories().contains(this->watch_dir))
-        this->watcher->addPath(this->watch_dir);
-    if (QFile::exists(path) && !this->watcher->files().contains(path))
-        this->watcher->addPath(path);
+    //files replaced by rename drop out of the watcher, new event files appear -> add them again
+    QStringList dirs = { this->watch_dir, QDir(this->watch_dir).filePath("events") };
+    QStringList files = { QDir(this->watch_dir).filePath("map.json") };
+    QDir events_dir(dirs.last());
+    for (const QString &name : events_dir.entryList({"*.json"}, QDir::Files))
+        files.append(events_dir.filePath(name));
+
+    for (const QString &path : dirs + files)
+    {
+        if (!QFileInfo::exists(path)) continue;
+        bool is_dir = QFileInfo(path).isDir();
+        if (!(is_dir ? this->watcher->directories() : this->watcher->files()).contains(path))
+            this->watcher->addPath(path);
+    }
 }
 
-void JsonDialog::check_watched_file()
+void JsonDialog::check_watched_files()
 {
     if (this->watch_dir.isEmpty()) return;
+    this->watch_timer->stop();
     this->rewatch();
 
     QString time = QTime::currentTime().toString("HH:mm:ss");
     QJsonObject current;
-    QString error = read_map_json(QDir(this->watch_dir).filePath("map.json"), &current);
+    QString error = read_package(this->watch_dir, &current);
     if (!error.isEmpty())
     {
         //probably still being written, wait for the next change
         this->ui->label_watch->setText(time + " " + error + " - waiting for next change");
         return;
     }
-    if (current == this->watch_last) return; //only formatting changed or own write
+    if (current == this->watch_last) return; //only formatting changed
 
     error = this->importer(current);
+    this->watch_last = current; //do not retry the same content
     if (!error.isEmpty())
     {
-        this->watch_last = current; //do not retry the same content
         this->ui->label_watch->setText(time + " Import failed: " + error);
         return;
     }
-    this->watch_last = current;
 
-    //show the new state and give the AI fresh images (map.json itself stays untouched)
+    //show the new state and give the AI fresh images (the json files stay untouched)
     if (this->source)
     {
         this->obj = this->source();
         this->update_text();
     }
-    QString status = time + " Imported map.json";
-    if (this->package_exporter)
-    {
-        QString export_error = this->package_exporter(this->watch_dir, QByteArray());
-        if (!export_error.isEmpty()) status += " (refreshing images failed: " + export_error + ")";
-    }
+    QString status = time + " Imported";
+    QString export_error = this->package_exporter ? this->package_exporter(this->watch_dir) : QString();
+    if (!export_error.isEmpty()) status += " (refreshing images failed: " + export_error + ")";
     this->ui->label_watch->setText(status);
 }
 
@@ -332,18 +450,15 @@ void JsonDialog::on_button_import_clicked()
     QJsonObject imported;
     if (!this->parse(&imported)) return;
 
-    if (this->kind == MAP)
+    QString error;
+    imported = map_from_readable(imported, &error);
+    if (!error.isEmpty())
     {
-        QString error;
-        imported = map_from_readable(imported, &error);
-        if (!error.isEmpty())
-        {
-            QMessageBox::critical(this, "Import failed", error);
-            return;
-        }
+        QMessageBox::critical(this, "Import failed", error);
+        return;
     }
 
-    QString error = this->importer(imported);
+    error = this->importer(imported);
     if (!error.isEmpty())
     {
         QMessageBox::critical(this, "Import failed", error);

@@ -14,7 +14,7 @@ class RPGDB;
  * so an AI can see and understand the map:
  *
  *   README.md          explanation of all files and how to answer
- *   map.json           the map incl. events (importable in the Map JSON dialog)
+ *   map.json, events/  written by JsonDialog (map without events, one file per event)
  *   map.png            rendered map with coordinate grid and event ids
  *   map_ascii.txt      passability as text (# blocked, . free, E event)
  *   tileset*.png       tileset with row/column labels to look up tile ids (split if big)
@@ -25,8 +25,9 @@ class AIExporter
 public:
     explicit AIExporter(RPGMapController *mc);
 
+    //writes images, text files and README (map.json and events/ are written by JsonDialog)
     //returns an error message, empty on success
-    QString export_package(QString dir, QByteArray map_json);
+    QString export_package(QString dir);
 
     QImage render_map();
     QImage tileset_image();

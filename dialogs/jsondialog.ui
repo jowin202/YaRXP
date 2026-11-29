@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>YaRXP - JSON</string>
+   <string>YaRXP - Map JSON</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
@@ -136,12 +136,34 @@ instead of one long flat array. Both formats can be imported.</string>
      <item>
       <widget class="QPushButton" name="button_ai_package">
        <property name="toolTip">
-        <string>Saves a folder for an AI: map.json, map.png with coordinate grid,
-passability as text, tileset with tile ids, names of switches/variables/items, README.
-The answer of the AI can be imported with Paste or Load from File.</string>
+        <string>Exports the map into &lt;AI folder&gt;/&lt;map id&gt;: map.json, one file per event in events/,
+map.png with coordinate grid, passability as text, tileset with tile ids, names of
+switches/variables/items and a README for the AI.
+The folder is watched: changes are imported automatically.
+It is deleted when watching is stopped or the dialog is closed.</string>
        </property>
        <property name="text">
-        <string>Save AI Package...</string>
+        <string>Export for AI</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_stop_watch">
+       <property name="toolTip">
+        <string>Imports pending changes, stops watching and deletes the AI folder of this map</string>
+       </property>
+       <property name="text">
+        <string>Stop Watching</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_ai_folder">
+       <property name="toolTip">
+        <string>Choose the folder in which the AI packages are created</string>
+       </property>
+       <property name="text">
+        <string>AI Folder...</string>
        </property>
       </widget>
      </item>
@@ -161,7 +183,7 @@ The answer of the AI can be imported with Paste or Load from File.</string>
      <item>
       <widget class="QPushButton" name="button_import">
        <property name="text">
-        <string>Import</string>
+        <string>Import into Map</string>
        </property>
       </widget>
      </item>

@@ -619,7 +619,7 @@ void MainWindow::on_actionMap_JSON_triggered()
     int map_id = view->get_mc()->get_current_map_id();
 
     //not modal, so the map can be looked at while the dialog watches an AI folder
-    JsonDialog *dialog = new JsonDialog(JsonDialog::MAP, view->export_map_json(), [=](QJsonObject obj) -> QString {
+    JsonDialog *dialog = new JsonDialog(view->export_map_json(), [=](QJsonObject obj) -> QString {
         if (view->get_mc()->get_current_map_id() != map_id)
             return "The map has been changed in the meantime.";
         QString error = view->import_map_json(obj);
@@ -628,10 +628,10 @@ void MainWindow::on_actionMap_JSON_triggered()
         return error;
     }, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->set_package_exporter([=](QString dir, QByteArray map_json) -> QString {
+    dialog->set_package_exporter(map_id, [=](QString dir) -> QString {
         if (view->get_mc()->get_current_map_id() != map_id)
             return "The map has been changed in the meantime.";
-        return AIExporter(view->get_mc()).export_package(dir, map_json);
+        return AIExporter(view->get_mc()).export_package(dir);
     });
     dialog->set_source([=]() -> QJsonObject {
         return view->export_map_json();

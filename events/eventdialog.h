@@ -51,12 +51,7 @@ private slots:
 
     void on_button_paste_clicked();
 
-    void on_button_json_clicked();
-
 private:
-    QJsonObject current_event(); //event with the (not yet applied) state of the dialog
-    void set_pages(QJsonArray pages);
-
     Ui::EventDialog *ui;
     QJsonObject event;
     RPGMapController *mc;

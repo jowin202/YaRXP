@@ -29,14 +29,12 @@ static bool write_file(QString path, QByteArray content)
     return ok;
 }
 
-QString AIExporter::export_package(QString dir, QByteArray map_json)
+QString AIExporter::export_package(QString dir)
 {
     if (!mc->current_map_is_valid()) return "No map is open.";
     QDir d(dir);
     if (!d.exists() && !d.mkpath(".")) return "Could not create " + dir;
 
-    if (!map_json.isEmpty() && !write_file(d.filePath("map.json"), map_json))
-        return "Could not write map.json";
     if (!write_file(d.filePath("map_ascii.txt"), this->passability_ascii().toUtf8()))
         return "Could not write map_ascii.txt";
     if (!write_file(d.filePath("context.json"), QJsonDocument(this->context()).toJson(QJsonDocument::Indented)))
@@ -359,11 +357,12 @@ QString AIExporter::readme()
 
 ## Files
 
+- `map.json` - the map data without events (tiles, size, tileset, music, encounters, ...).
+- `events/EV001.json`, `events/EV002.json`, ... - one file per event.
 - `map.png` - rendered map. Coordinates are written at the top (x) and left (y), (0,0) is top left.
   Magenta boxes labelled `E<id>` are events.
 - `map_ascii.txt` - passability as text: `#` blocked, `.` walkable, `+` partially blocked, `E` event.
   Use this to place NPCs, paths and transfers on walkable tiles.
-- `map.json` - the complete map data (this is what you edit).
 - `tileset.png` (or `tileset_01.png`, `tileset_02.png`, ... for big tilesets) - the tileset.
   The number left of each row is the id of its first tile,
   the column offset (+0 .. +7) is written on top: id = 384 + 8 * row + column.
@@ -376,10 +375,17 @@ QString AIExporter::readme()
   0 = empty, 48-383 = autotiles (48 ids per autotile, the editor fixes the autotile shape on paint),
   384+ = tileset tiles (see tileset.png). (If `@data.values` is used instead, it is one flat array,
   index = x + y * width + layer * width * height.)
-- `@events` maps the event id (as string) to the event. The key must equal `@id`.
-  `@x`/`@y` must be inside the map, at most one event per tile.
-- Each event has `@pages`; each page has `@condition`, `@graphic`, `@trigger`
+- Do not add an `@events` key here, events live in the `events` folder.
+
+## events/
+
+- Each file contains one event. The event id is `@id` inside the file (the file name is only for
+  orientation, use `EV<id with 3 digits>.json` for new files).
+- New event: create a new file with an unused `@id`. Delete an event: delete its file.
+- `@x`/`@y` must be inside the map, at most one event per tile.
+- Each event has `@name` and `@pages`; each page has `@condition`, `@graphic`, `@trigger`
   (0 action button, 1 player touch, 2 event touch, 3 autorun, 4 parallel) and `@list`, the command list.
+  Missing fields of a page are filled with defaults on import.
 - A command is `{"@code": c, "@indent": i, "@parameters": [...]}`. `@indent` is the nesting depth
   inside conditional branches / choices / loops. The list must end with `{"@code": 0, "@indent": 0}`.
   Frequent codes: 101 show text (first line, `[text]`), 401 further text lines, 102 show choices,
@@ -387,19 +393,15 @@ QString AIExporter::readme()
   121 control switches `[from, to, 0=on/1=off]`, 122 control variables, 123 control self switch,
   201 transfer player `[0, map_id, x, y, direction, fade]`, 209 set move route, 210 wait for move,
   106 wait `[frames]`, 117 call common event `[id]`, 355 script (655 further lines), 108 comment.
-  Copy the structure of existing commands in map.json when in doubt.
+  Copy the structure of existing events when in doubt.
 
-## How to answer
+## How to make changes
 
-Return valid JSON that can be imported into the editor:
-- either the complete `map.json`,
-- or only the top level keys you changed, e.g. `{"@events": {...}}` (missing keys stay unchanged;
-  note that `@events` is replaced completely, so include all events that should remain).
+The editor watches this folder: edit `map.json` and the files in `events/` directly and save them.
+Every change is imported automatically (keep the files valid JSON). Afterwards `map.png` and
+`map_ascii.txt` are regenerated, look at them to check your result.
 Do not add keys that do not start with `@` (except `RXClass`); they are ignored on import.
-
-If the editor watches this folder live, simply save your changes into `map.json`
-of this folder: every change is imported automatically and `map.png` / `map_ascii.txt` are
-regenerated afterwards, so you can look at them to check your result.
+This folder is temporary: it is deleted when the editor stops watching.
 )";
     return s;
 }
