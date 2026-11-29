@@ -14,6 +14,9 @@
 #include <QFile>
 #include <QDir>
 #include <QSettings>
+#include <QFileSystemWatcher>
+#include <QTimer>
+#include <QTime>
 
 JsonDialog::JsonDialog(Kind kind, QJsonObject obj, Importer importer, QWidget *parent)
     : QDialog(parent), ui(new Ui::JsonDialog), kind(kind), obj(obj), importer(importer)
@@ -28,6 +31,15 @@ JsonDialog::JsonDialog(Kind kind, QJsonObject obj, Importer importer, QWidget *p
     this->ui->check_tiles->setVisible(kind == MAP);
     this->ui->check_rows->setVisible(kind == MAP);
     this->ui->button_ai_package->setVisible(false); //see set_package_exporter
+
+    //AIs (and editors) often write files in several steps or via rename -> wait until it is quiet
+    this->watcher = new QFileSystemWatcher(this);
+    this->watch_timer = new QTimer(this);
+    this->watch_timer->setSingleShot(true);
+    this->watch_timer->setInterval(800);
+    connect(this->watcher, &QFileSystemWatcher::fileChanged, this->watch_timer, qOverload<>(&QTimer::start));
+    connect(this->watcher, &QFileSystemWatcher::directoryChanged, this->watch_timer, qOverload<>(&QTimer::start));
+    connect(this->watch_timer, &QTimer::timeout, this, &JsonDialog::check_watched_file);
 
     connect(this->ui->check_tiles, &QCheckBox::toggled, this, &JsonDialog::update_text);
     connect(this->ui->check_rows, &QCheckBox::toggled, this, &JsonDialog::update_text);
@@ -45,6 +57,11 @@ void JsonDialog::set_package_exporter(PackageExporter exporter)
 {
     this->package_exporter = exporter;
     this->ui->button_ai_package->setVisible(exporter != nullptr);
+}
+
+void JsonDialog::set_source(Source source)
+{
+    this->source = source;
 }
 
 QByteArray JsonDialog::generate_json()
@@ -163,10 +180,129 @@ void JsonDialog::on_button_ai_package_clicked()
         return;
     }
     settings.setValue("ai_package_dir", dir);
+
+    if (this->kind == MAP)
+    {
+        QMessageBox::StandardButton answer = QMessageBox::question(this, "AI Package",
+            "Saved to " + QDir::toNativeSeparators(dir) + "\n\n"
+            "Give the AI all files of this folder (README.md explains them) and tell it what to change.\n\n"
+            "Watch the folder live? Every time map.json is saved with changes, it is imported automatically "
+            "(as long as this dialog is open).",
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        if (answer == QMessageBox::Yes)
+        {
+            this->stop_watching(QString());
+            this->start_watching(dir);
+        }
+        return;
+    }
     QMessageBox::information(this, "AI Package",
         "Saved to " + QDir::toNativeSeparators(dir) + "\n\n"
         "Give the AI all files of this folder (README.md explains them) and tell it what to change. "
         "Import the answer with \"Paste from Clipboard\" or \"Load from File\" and \"Import into Map\".");
+}
+
+//reads map.json of the folder, converted to the internal format; returns an error message
+static QString read_map_json(QString path, QJsonObject *result)
+{
+    QFile file(path);
+    if (!file.exists()) return "map.json not found";
+    if (!file.open(QIODevice::ReadOnly)) return "map.json not readable";
+    QByteArray json = file.readAll();
+    file.close();
+
+    QJsonParseError err;
+    QJsonDocument doc = QJsonDocument::fromJson(json, &err);
+    if (err.error != QJsonParseError::NoError)
+    {
+        int line = json.left(err.offset).count('\n') + 1;
+        return QString("map.json invalid: %1 (line %2)").arg(err.errorString()).arg(line);
+    }
+    if (!doc.isObject()) return "map.json is no object";
+
+    QString error;
+    QJsonObject obj = JsonDialog::map_from_readable(doc.object(), &error);
+    if (!error.isEmpty()) return error;
+    *result = obj;
+    return QString();
+}
+
+bool JsonDialog::start_watching(QString dir)
+{
+    QString path = QDir(dir).filePath("map.json");
+    //the current content is the baseline, only later changes are imported
+    QJsonObject baseline;
+    QString error = read_map_json(path, &baseline);
+    if (!error.isEmpty())
+    {
+        QMessageBox::critical(this, "AI Package", error + "\n" + QDir::toNativeSeparators(path));
+        return false;
+    }
+
+    this->watch_dir = dir;
+    this->watch_last = baseline;
+    this->rewatch();
+    this->ui->label_watch->setText("Watching " + QDir::toNativeSeparators(path));
+    return true;
+}
+
+void JsonDialog::stop_watching(QString status)
+{
+    this->watch_timer->stop();
+    if (!this->watcher->files().isEmpty()) this->watcher->removePaths(this->watcher->files());
+    if (!this->watcher->directories().isEmpty()) this->watcher->removePaths(this->watcher->directories());
+    this->watch_dir.clear();
+    this->ui->label_watch->setText(status);
+}
+
+void JsonDialog::rewatch()
+{
+    //files replaced by rename drop out of the watcher -> add them again
+    QString path = QDir(this->watch_dir).filePath("map.json");
+    if (!this->watcher->directories().contains(this->watch_dir))
+        this->watcher->addPath(this->watch_dir);
+    if (QFile::exists(path) && !this->watcher->files().contains(path))
+        this->watcher->addPath(path);
+}
+
+void JsonDialog::check_watched_file()
+{
+    if (this->watch_dir.isEmpty()) return;
+    this->rewatch();
+
+    QString time = QTime::currentTime().toString("HH:mm:ss");
+    QJsonObject current;
+    QString error = read_map_json(QDir(this->watch_dir).filePath("map.json"), &current);
+    if (!error.isEmpty())
+    {
+        //probably still being written, wait for the next change
+        this->ui->label_watch->setText(time + " " + error + " - waiting for next change");
+        return;
+    }
+    if (current == this->watch_last) return; //only formatting changed or own write
+
+    error = this->importer(current);
+    if (!error.isEmpty())
+    {
+        this->watch_last = current; //do not retry the same content
+        this->ui->label_watch->setText(time + " Import failed: " + error);
+        return;
+    }
+    this->watch_last = current;
+
+    //show the new state and give the AI fresh images (map.json itself stays untouched)
+    if (this->source)
+    {
+        this->obj = this->source();
+        this->update_text();
+    }
+    QString status = time + " Imported map.json";
+    if (this->package_exporter)
+    {
+        QString export_error = this->package_exporter(this->watch_dir, QByteArray());
+        if (!export_error.isEmpty()) status += " (refreshing images failed: " + export_error + ")";
+    }
+    this->ui->label_watch->setText(status);
 }
 
 bool JsonDialog::parse(QJsonObject *result)

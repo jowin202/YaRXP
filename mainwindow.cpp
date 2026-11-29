@@ -618,7 +618,8 @@ void MainWindow::on_actionMap_JSON_triggered()
     }
     int map_id = view->get_mc()->get_current_map_id();
 
-    JsonDialog dialog(JsonDialog::MAP, view->export_map_json(), [=](QJsonObject obj) -> QString {
+    //not modal, so the map can be looked at while the dialog watches an AI folder
+    JsonDialog *dialog = new JsonDialog(JsonDialog::MAP, view->export_map_json(), [=](QJsonObject obj) -> QString {
         if (view->get_mc()->get_current_map_id() != map_id)
             return "The map has been changed in the meantime.";
         QString error = view->import_map_json(obj);
@@ -626,10 +627,14 @@ void MainWindow::on_actionMap_JSON_triggered()
             this->ui->tilesetView->set_tileset(view->get_mc()->get_jsonvalue("@tileset_id").toInt());
         return error;
     }, this);
-    dialog.set_package_exporter([=](QString dir, QByteArray map_json) -> QString {
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->set_package_exporter([=](QString dir, QByteArray map_json) -> QString {
         if (view->get_mc()->get_current_map_id() != map_id)
             return "The map has been changed in the meantime.";
         return AIExporter(view->get_mc()).export_package(dir, map_json);
     });
-    dialog.exec();
+    dialog->set_source([=]() -> QJsonObject {
+        return view->export_map_json();
+    });
+    dialog->show();
 }

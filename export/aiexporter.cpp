@@ -35,7 +35,7 @@ QString AIExporter::export_package(QString dir, QByteArray map_json)
     QDir d(dir);
     if (!d.exists() && !d.mkpath(".")) return "Could not create " + dir;
 
-    if (!write_file(d.filePath("map.json"), map_json))
+    if (!map_json.isEmpty() && !write_file(d.filePath("map.json"), map_json))
         return "Could not write map.json";
     if (!write_file(d.filePath("map_ascii.txt"), this->passability_ascii().toUtf8()))
         return "Could not write map_ascii.txt";
@@ -396,6 +396,10 @@ Return valid JSON that can be imported into the editor:
 - or only the top level keys you changed, e.g. `{"@events": {...}}` (missing keys stay unchanged;
   note that `@events` is replaced completely, so include all events that should remain).
 Do not add keys that do not start with `@` (except `RXClass`); they are ignored on import.
+
+If the editor watches this folder live, simply save your changes into `map.json`
+of this folder: every change is imported automatically and `map.png` / `map_ascii.txt` are
+regenerated afterwards, so you can look at them to check your result.
 )";
     return s;
 }
