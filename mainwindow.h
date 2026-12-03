@@ -50,6 +50,7 @@ public slots:
     void on_actionCopy_triggered();
     void on_actionPaste_triggered();
     void on_actionDelete_triggered();
+    void on_actionSet_Starting_Position_triggered();
     void on_actionFlood_Fill_triggered();
     void on_actionAll_Layers_triggered();
     void on_actionCurrent_Layers_and_below_triggered();

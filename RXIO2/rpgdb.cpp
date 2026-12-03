@@ -206,6 +206,15 @@ QJsonArray RPGDB::get_variable_names()
     return system_file.object().value("@variables").toArray();
 }
 
+void RPGDB::set_start_position(int map_id, int x, int y)
+{
+    QJsonObject system_obj = system_file.object();
+    system_obj.insert("@start_map_id", map_id);
+    system_obj.insert("@start_x", x);
+    system_obj.insert("@start_y", y);
+    system_file.setObject(system_obj);
+}
+
 void RPGDB::change_switch_name(int i, QString name)
 {
     QJsonArray array = system_file.object().value("@switches").toArray();

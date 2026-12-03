@@ -2,6 +2,7 @@
 #define RPGDB_H
 
 #include <QObject>
+#include <QPoint>
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -87,6 +88,11 @@ public:
     void change_variable_name(int i, QString name);
     void set_max_switches(int n);
     void set_max_variables(int n);
+
+    //starting position of the party (System: @start_map_id, @start_x, @start_y)
+    int get_start_map_id() { return system_file.object().value("@start_map_id").toInt(); }
+    QPoint get_start_pos() { return QPoint(system_file.object().value("@start_x").toInt(), system_file.object().value("@start_y").toInt()); }
+    void set_start_position(int map_id, int x, int y);
 
 
 

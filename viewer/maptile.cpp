@@ -72,6 +72,26 @@ void MapTile::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
         }
     }
 
+    //starting position of the party
+    if (mc->getDB() != nullptr && mc->get_current_map_id() > 0
+            && mc->getDB()->get_start_map_id() == mc->get_current_map_id()
+            && mc->getDB()->get_start_pos() == this->pos)
+    {
+        painter->setOpacity(0.85);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->setPen(QPen(Qt::white, 2));
+        painter->setBrush(QColor(0x1e, 0x88, 0xe5));
+        painter->drawRoundedRect(QRectF(4,4,24,24), 4, 4);
+        painter->setOpacity(1);
+        QFont font = painter->font();
+        font.setBold(true);
+        font.setPixelSize(16);
+        painter->setFont(font);
+        painter->drawText(QRectF(4,4,24,24), Qt::AlignCenter, "S");
+        painter->setBrush(Qt::NoBrush);
+        painter->setRenderHint(QPainter::Antialiasing, false);
+    }
+
     //for debugging
     //painter->drawRect(0,0,32,32);
 }

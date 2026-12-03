@@ -261,6 +261,11 @@ void MainWindow::on_actionDelete_triggered()
     }
 }
 
+void MainWindow::on_actionSet_Starting_Position_triggered()
+{
+    this->ui->mapView->do_set_start();
+}
+
 void MainWindow::on_actionFlood_Fill_triggered()
 {
     //this->ui->map_label->set_mode(MapWidget::FLOOD);

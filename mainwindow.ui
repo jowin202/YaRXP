@@ -127,6 +127,8 @@
     <addaction name="actionCopy"/>
     <addaction name="actionPaste"/>
     <addaction name="actionDelete"/>
+    <addaction name="separator"/>
+    <addaction name="actionSet_Starting_Position"/>
    </widget>
    <widget class="QMenu" name="menuView">
     <property name="title">
@@ -455,6 +457,11 @@
    </property>
    <property name="text">
     <string>Delete</string>
+   </property>
+  </action>
+  <action name="actionSet_Starting_Position">
+   <property name="text">
+    <string>Set Starting Position</string>
    </property>
   </action>
   <action name="actionSelect">

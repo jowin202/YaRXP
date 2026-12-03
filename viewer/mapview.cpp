@@ -38,7 +38,8 @@ MapView::MapView(QWidget *parent) : QGraphicsView(parent)
     this->action_delete.setText("Delete");
     this->action_delete.setShortcut(Qt::Key_Delete); //also backspace from MainWindow
     connect(&this->action_delete, SIGNAL(triggered()), this, SLOT(do_delete()));
-    this->action_set_start.setText("Set Starting Pos");
+    this->action_set_start.setText("Set Starting Position");
+    connect(&this->action_set_start, SIGNAL(triggered()), this, SLOT(do_set_start()));
     this->action_follow_teleport.setText("Follow Teleport");
     this->action_follow_teleport.setShortcut(Qt::Key_F12);
     this->addAction(&this->action_follow_teleport);

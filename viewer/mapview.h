@@ -21,6 +21,7 @@
 #include "undodb.h"
 
 #include "RXIO2/rpgmapcontroller.h"
+#include "RXIO2/rpgdb.h"
 
 class MapSelectRectangle;
 class MapRectangle;
@@ -225,6 +226,15 @@ public slots:
                     tile->update();
             }
         }
+    }
+    void do_set_start()
+    {
+        if (!mc.current_map_is_valid() || this->db == nullptr) return;
+        if (opt.mode != EVENT) return; //marked tile only exists in event mode
+        if (opt.marked_tile.x() < 0 || opt.marked_tile.x() >= mc.get_width()) return;
+        if (opt.marked_tile.y() < 0 || opt.marked_tile.y() >= mc.get_height()) return;
+        this->db->set_start_position(mc.get_current_map_id(), opt.marked_tile.x(), opt.marked_tile.y());
+        this->scene()->update(); //old marker (if on this map) and new marker
     }
     void do_undo()
     {
