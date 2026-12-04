@@ -150,9 +150,11 @@ SOURCES += \
     events/commands/moveroutedialog.cpp \
     export/aiexporter.cpp \
     export/godotexporter.cpp \
+    import/eventreferencecheck.cpp \
     import/importdialog.cpp \
     import/importscreenshotdialog.cpp \
     import/screenshotanalysisthread.cpp \
+    import/tilepickerdialog.cpp \
     import/tilesetcompare.cpp \
     main.cpp \
     mainwindow.cpp \
@@ -291,9 +293,11 @@ HEADERS += \
     events/commands/moveroutedialog.h \
     export/aiexporter.h \
     export/godotexporter.h \
+    import/eventreferencecheck.h \
     import/importdialog.h \
     import/importscreenshotdialog.h \
     import/screenshotanalysisthread.h \
+    import/tilepickerdialog.h \
     import/tilesetcompare.h \
     mainwindow.h \
     viewer/maprectangle.h \
@@ -399,6 +403,7 @@ FORMS += \
     events/commands/moveroutedialog.ui \
     import/importdialog.ui \
     import/importscreenshotdialog.ui \
+    import/tilepickerdialog.ui \
     mainwindow.ui
 
 # Default rules for deployment.

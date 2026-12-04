@@ -188,6 +188,14 @@ QJsonObject RPGDB::get_tileset_by_id(int id)
     return arr.at(id).toObject();
 }
 
+void RPGDB::set_tileset(int id, QJsonObject tileset)
+{
+    QJsonArray array = this->tileset_file.array();
+    if (id <= 0 || id >= array.count()) return;
+    array.replace(id, tileset);
+    this->tileset_file.setArray(array);
+}
+
 int RPGDB::add_tileset(QJsonObject tileset)
 {
     QJsonArray array = this->tileset_file.array();

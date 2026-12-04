@@ -43,6 +43,7 @@ public:
     //tileset_readonly
     QJsonObject get_tileset_by_id(int id);
     int add_tileset(QJsonObject tileset);
+    void set_tileset(int id, QJsonObject tileset);
 
     //mapinfo changeable
     QJsonDocument *get_mapinfos() { return &this->mapinfo_file; }

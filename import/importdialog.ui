@@ -84,6 +84,9 @@
               <property name="text">
                <string/>
               </property>
+              <property name="alignment">
+               <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
+              </property>
              </widget>
             </item>
            </layout>
@@ -105,8 +108,18 @@
            <layout class="QGridLayout" name="gridLayout_4">
             <item row="0" column="0">
              <widget class="QLabel" name="label_after">
+              <property name="toolTip">
+               <string>Click a tile to choose its replacement by hand.
+Red: no fitting tile, yellow: similar but visibly different, blue: passability differs.</string>
+              </property>
+              <property name="cursor">
+               <cursorShape>PointingHandCursor</cursorShape>
+              </property>
               <property name="text">
                <string/>
+              </property>
+              <property name="alignment">
+               <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
               </property>
              </widget>
             </item>
@@ -117,14 +130,31 @@
        </item>
        <item row="1" column="0">
         <layout class="QGridLayout" name="gridLayout_6">
-         <item row="0" column="2">
+         <item row="0" column="3">
           <widget class="QPushButton" name="button_import">
            <property name="text">
             <string>Import Right</string>
            </property>
+           <property name="toolTip">
+            <string>Imports the converted map (right side) with the selected tileset</string>
+           </property>
           </widget>
          </item>
          <item row="0" column="0">
+          <widget class="QPushButton" name="button_add_missing">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="toolTip">
+            <string>Adds the tiles without a fitting counterpart (red) to the selected tileset,
+including passability, priority and terrain tag. Free autotile slots are used for missing autotiles.</string>
+           </property>
+           <property name="text">
+            <string>Add Missing Tiles...</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
           <spacer name="horizontalSpacer">
            <property name="orientation">
             <enum>Qt::Horizontal</enum>
@@ -137,10 +167,13 @@
            </property>
           </spacer>
          </item>
-         <item row="0" column="1">
+         <item row="0" column="2">
           <widget class="QPushButton" name="button_import_w_tileset">
            <property name="text">
             <string>Import Left</string>
+           </property>
+           <property name="toolTip">
+            <string>Imports the map unchanged and copies its tileset and graphics from the other project</string>
            </property>
           </widget>
          </item>
@@ -207,6 +240,16 @@
       <widget class="QProgressBar" name="progressBar">
        <property name="value">
         <number>0</number>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="0" colspan="3">
+      <widget class="QLabel" name="label_result">
+       <property name="text">
+        <string>Adjust Tileset converts the map to the selected tileset by comparing the tile graphics.</string>
+       </property>
+       <property name="wordWrap">
+        <bool>true</bool>
        </property>
       </widget>
      </item>
