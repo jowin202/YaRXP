@@ -1,5 +1,7 @@
 #include "imagedialog.h"
 #include <QFileInfo>
+#include <QClipboard>
+#include <QGuiApplication>
 #include "ui_imagedialog.h"
 
 #include "RXIO2/rpgdb.h"
@@ -201,6 +203,16 @@ void ImageDialog::on_button_ok_clicked()
 void ImageDialog::on_button_cancel_clicked()
 {
     this->close();
+}
+
+void ImageDialog::on_button_copy_path_clicked()
+{
+    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0)
+        return; //"(None)" has no file
+    if (this->mode == EVENTPAGE && this->ui->list->currentRow() == 1)
+        return; //"(Tileset)" is not a file of this folder
+
+    QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(QDir(this->folder_name).absoluteFilePath(this->ui->list->currentItem()->text())));
 }
 
 void ImageDialog::on_list_currentRowChanged(int currentRow)

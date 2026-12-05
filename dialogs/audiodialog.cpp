@@ -1,5 +1,7 @@
 #include "audiodialog.h"
 #include <QFileInfo>
+#include <QClipboard>
+#include <QGuiApplication>
 #include "ui_audiodialog.h"
 
 #include "RXIO2/rpgdb.h"
@@ -98,6 +100,14 @@ void AudioDialog::on_button_play_clicked()
 void AudioDialog::on_button_stop_clicked()
 {
     player.stop();
+}
+
+void AudioDialog::on_button_copy_path_clicked()
+{
+    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0)
+        return; //"(None)" has no file
+
+    QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(QDir(this->directory).absoluteFilePath(this->ui->list->currentItem()->text())));
 }
 
 void AudioDialog::on_list_doubleClicked(const QModelIndex &index)

@@ -52,6 +52,7 @@ private slots:
     void on_button_cancel_clicked();
     void on_button_play_clicked();
     void on_button_stop_clicked();
+    void on_button_copy_path_clicked();
 
     void on_list_doubleClicked(const QModelIndex &index);
 

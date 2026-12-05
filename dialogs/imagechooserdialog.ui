@@ -120,6 +120,16 @@
    <item row="2" column="0" colspan="3">
     <layout class="QHBoxLayout" name="horizontalLayout">
      <item>
+      <widget class="QPushButton" name="button_copy_path">
+       <property name="toolTip">
+        <string>Copy the full path of the selected file to the clipboard</string>
+       </property>
+       <property name="text">
+        <string>Copy Full Path</string>
+       </property>
+      </widget>
+     </item>
+     <item>
       <spacer name="horizontalSpacer">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>

@@ -1,5 +1,7 @@
 #include "imagechooserdialog.h"
 #include <QFileInfo>
+#include <QClipboard>
+#include <QGuiApplication>
 #include "ui_imagechooserdialog.h"
 
 #include "RXIO2/rpgdb.h"
@@ -196,6 +198,21 @@ void ImageChooserDialog::on_button_cancel_clicked()
     this->close();
 }
 
+
+void ImageChooserDialog::on_button_copy_path_clicked()
+{
+    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0)
+        return; //"(None)" has no file
+
+    QString path;
+    if (this->ui->list->currentRow() == 1 && tileset_id > 0) //"(Tileset)": the tileset graphic
+        path = FileOpener(db->tileset_dir, db->get_tileset_by_id(tileset_id).value("@tileset_name").toString()).get_image_path();
+    else
+        path = QDir(this->db->character_dir).absoluteFilePath(this->ui->list->currentItem()->text());
+
+    if (!path.isEmpty())
+        QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(path));
+}
 
 void ImageChooserDialog::on_list_currentRowChanged(int currentRow)
 {

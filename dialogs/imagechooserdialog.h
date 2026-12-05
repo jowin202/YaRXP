@@ -108,6 +108,7 @@ private slots:
     void update_image();
     void on_button_ok_clicked();
     void on_button_cancel_clicked();
+    void on_button_copy_path_clicked();
     void on_list_currentRowChanged(int currentRow);
     void on_slider_hue_sliderMoved(int position);
 
