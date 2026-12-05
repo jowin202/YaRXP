@@ -6,10 +6,13 @@
 
 YaRXP is a cross-platform, open-source editor for **RPG Maker XP** projects, built with C++ and the Qt framework. It allows you to open, edit, and save RPG Maker XP game projects without needing the original RPG Maker XP application.
 
+📖 **User manual:** [manual/yarxp_manual.pdf](manual/yarxp_manual.pdf) — a complete guide with screenshots (LaTeX sources in [manual/](manual/)).
+
 ---
 
 ## Table of Contents
 
+- [Documentation](#documentation)
 - [Features](#features)
 - [Architecture Overview](#architecture-overview)
 - [Prerequisites](#prerequisites)
@@ -21,6 +24,20 @@ YaRXP is a cross-platform, open-source editor for **RPG Maker XP** projects, bui
 - [Import](#import)
 - [Contributing](#contributing)
 - [License](#license)
+
+---
+
+## Documentation
+
+The [YaRXP User Manual (PDF)](manual/yarxp_manual.pdf) explains every feature of the editor: the map editor, events, all database editors, importing (RGSSAD archives, maps from other projects, screenshots), AI-assisted map editing and keyboard shortcuts.
+
+The manual is written in LaTeX. Its screenshots show *Greenvale*, a small demo project whose graphics and data are generated entirely by scripts in `manual/demo/` (no third-party assets). To rebuild everything:
+
+```bash
+cd manual
+./screenshots/make_screenshots.sh   # builds the demo project and captures the screenshots
+make                                # builds yarxp_manual.pdf (requires latexmk)
+```
 
 ---
 

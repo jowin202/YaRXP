@@ -1,0 +1,815 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\graphicspath{{images/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.25}
+
+\definecolor{accent}{HTML}{2E6DB4}
+\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small YaRXP -- User Manual}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,frame=single,framesep=6pt,
+        backgroundcolor=\color{gray!6},rulecolor=\color{gray!40},breaklines=true,
+        showstringspaces=false,keepspaces=true}
+
+\newtcolorbox{tip}{colback=accent!6,colframe=accent!70,boxrule=0.6pt,arc=2pt,
+                   left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Tip}
+\newtcolorbox{note}{colback=orange!7,colframe=orange!70!black,boxrule=0.6pt,arc=2pt,
+                    left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,title=Note}
+
+\newcommand{\key}[1]{\tikzkey{#1}}
+\newcommand{\tikzkey}[1]{\fbox{\footnotesize\ttfamily #1}}
+\newcommand{\menu}[1]{\textsf{\textbf{#1}}}
+\newcommand{\ui}[1]{\textsf{#1}}
+\newcommand{\shot}[3][\textwidth]{%
+  \begin{figure}[H]\centering
+  \includegraphics[width=#1]{#2}
+  \caption{#3}\label{fig:#2}
+  \end{figure}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\Huge\bfseries\color{accent} YaRXP\par}
+\vspace{0.4cm}
+{\Large Yet Another RPG Maker XP\par}
+\vspace{1.2cm}
+{\LARGE User Manual\par}
+\vspace{1.5cm}
+\includegraphics[width=0.8\textwidth]{main_window}
+\vfill
+{\large Cross-platform editor for RPG Maker XP projects\par}
+\vspace{0.3cm}
+{\normalsize \url{https://github.com/jowin202/YaRXP}\par}
+\vspace{0.3cm}
+{\normalsize \today\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===========================================================================
+\section{Introduction}
+
+YaRXP is an open-source editor for \textbf{RPG Maker XP} projects. It opens, edits and saves
+RPG Maker XP games without the original RPG Maker XP application and runs on Windows,
+macOS and Linux. It reads and writes the original \texttt{.rxdata} files, so a project
+can be edited alternately with YaRXP and RPG Maker XP.
+
+Besides the classic functions of RPG Maker XP (map editor, events, database), YaRXP offers
+some tools of its own:
+
+\begin{itemize}
+  \item a text representation of event command lists, editable in any text editor
+        (Section~\ref{sec:eventscript}),
+  \item a project-wide event search (Section~\ref{sec:search}),
+  \item importing maps from other projects with automatic tileset conversion
+        (Section~\ref{sec:importmap}),
+  \item creating maps from screenshots (Section~\ref{sec:importscreenshot}),
+  \item AI-assisted map editing via watched JSON folders (Section~\ref{sec:ai}).
+\end{itemize}
+
+\begin{note}
+The screenshots in this manual show \emph{Greenvale}, a small demo project made for this
+manual. Its graphics, maps and texts were created for YaRXP and are free of third-party
+copyrights; the source code of YaRXP contains the scripts that generate it
+(\texttt{manual/demo}). Greenvale is not a playable game, it only contains example scripts.
+\end{note}
+
+\subsection{RPG Maker XP projects in a nutshell}
+
+An RPG Maker XP project is a folder with a \texttt{Game.rxproj} file, a \texttt{Data}
+folder and a \texttt{Graphics} folder:
+
+\begin{lstlisting}
+MyGame/
+  Game.rxproj     project marker
+  Game.ini        title of the game, scripts file, RTP
+  Data/           Actors.rxdata, Items.rxdata, ..., MapInfos.rxdata, Map001.rxdata, ...
+  Graphics/       Tilesets/, Autotiles/, Characters/, Battlers/, Pictures/, ...
+  Audio/          BGM/, BGS/, ME/, SE/
+\end{lstlisting}
+
+A \emph{map} is a grid of 32$\times$32 pixel tiles with three layers plus \emph{events}
+(NPCs, doors, chests, \dots). The tiles come from the map's \emph{tileset}: one
+tileset graphic (8 tiles wide) and up to seven \emph{autotiles} (water, paths, \dots{}
+whose borders are calculated automatically).
+
+% ===========================================================================
+\section{Getting Started}
+
+\subsection{Opening a project}
+
+Choose \menu{File $\rightarrow$ Open} (\key{Ctrl+O}) and select one of
+\begin{itemize}
+  \item \texttt{Game.rxproj} -- the normal way,
+  \item any \texttt{.rxdata} file of the project's \texttt{Data} folder,
+  \item a \texttt{Game.rgssad} archive -- an encrypted, distributed game. YaRXP extracts it
+        into the same folder and opens the result (see Section~\ref{sec:rgssad}).
+\end{itemize}
+
+The last used folder is remembered. If a project is already open, YaRXP asks whether its
+changes should be saved first. All editors and dialogs of the previous project are closed.
+The window title shows the path of the open project.
+
+\subsection{Saving and quitting}
+
+\menu{File $\rightarrow$ Save} (\key{Ctrl+S}) writes all data files back into the
+\texttt{Data} folder; the status bar confirms the save. When the main window is closed,
+YaRXP asks whether the changes should be saved. Pending AI changes
+(Section~\ref{sec:ai}) are imported before that, so they become part of the save.
+
+\begin{note}
+Changes in database editors and event dialogs are only transferred to the project with
+\ui{Ok} or \ui{Apply} in the respective window. \menu{Save} then writes them to disk.
+Keep a backup (or a version control system such as git) of your project.
+\end{note}
+
+\subsection{The main window}
+
+\shot{main_window}{The main window with an open map.}
+
+The main window consists of
+\begin{description}[style=nextline]
+  \item[Toolbar] open, save, cut/copy/paste/delete, undo, layer and mode buttons and the
+        AI/JSON dialog (\texttt{\{\}}).
+  \item[Tileset panel (top left)] the tiles of the current map's tileset. Click or drag to
+        choose the tiles to draw with.
+  \item[Map tree (bottom left)] all maps of the project in their hierarchy
+        (Section~\ref{sec:maptree}).
+  \item[Map view (right)] the current map (Section~\ref{sec:mapeditor}).
+  \item[Zoom slider (bottom)] the zoom of the map view; \key{Ctrl}+mouse wheel works as well.
+  \item[Status bar] the tile coordinates under the mouse (\texttt{x: 012, y: 007}) and
+        messages.
+\end{description}
+
+The menus at a glance:
+
+\begin{figure}[H]\centering
+\begin{minipage}[t]{0.24\textwidth}\centering\includegraphics[width=\linewidth]{menu_file}\\\small File\end{minipage}\hfill
+\begin{minipage}[t]{0.23\textwidth}\centering\includegraphics[width=\linewidth]{menu_edit}\\\small Edit\end{minipage}\hfill
+\begin{minipage}[t]{0.24\textwidth}\centering\includegraphics[width=\linewidth]{menu_view}\\\small View\end{minipage}\hfill
+\begin{minipage}[t]{0.17\textwidth}\centering\includegraphics[width=\linewidth]{menu_draw}\\\small Draw\end{minipage}
+
+\vspace{0.6em}
+\begin{minipage}[t]{0.36\textwidth}\centering\includegraphics[width=\linewidth]{menu_map}\\\small Map\end{minipage}\hspace{1.5em}
+\begin{minipage}[t]{0.17\textwidth}\centering\includegraphics[width=\linewidth]{menu_editors}\\\small Editors\end{minipage}\hspace{1.5em}
+\begin{minipage}[t]{0.22\textwidth}\centering\includegraphics[width=\linewidth]{menu_maptree}\\\small Map tree (right click)\end{minipage}
+\caption{Menus of the main window and the context menu of the map tree.}
+\end{figure}
+
+% ===========================================================================
+\section{Managing Maps}\label{sec:maptree}
+
+\subsection{The map tree}
+
+The map tree shows all maps with their parent/child relationships (e.g.\ houses below their
+town). Clicking a map opens it in the map view. Expanded/collapsed branches are stored in
+the project like in RPG Maker XP.
+
+\begin{itemize}
+  \item \textbf{Reorder / change parent:} drag a map onto another map or between two maps.
+  \item \textbf{Properties:} double click a map, press \key{Space} or use the context menu.
+\end{itemize}
+
+The context menu (right click) offers:
+
+\begin{tabularx}{\textwidth}{@{}lp{2.2cm}X@{}}
+\toprule
+Entry & Shortcut & Function \\
+\midrule
+Map properties & \key{Space} & Name, tileset, size, music, encounters (see below). \\
+New Map & \key{Insert} & Creates a map with the lowest free id as sibling of the selected map. The properties dialog opens first. \\
+Copy & \key{Ctrl+C} & Copies the whole map (incl.\ events) to the clipboard of YaRXP. \\
+Paste & \key{Ctrl+V} & Inserts the copied map as a new map (also into another project). \\
+Delete & \key{Del} & Deletes the map and its child maps after a confirmation. \\
+Import & & Imports a map from another project (Section~\ref{sec:importmap}). \\
+Import Screenshot & & Creates a map from a screenshot (Section~\ref{sec:importscreenshot}). \\
+Jump to Map & \key{Ctrl+J} & Asks for a map id and selects that map (works everywhere in the main window). \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Map properties}
+
+\shot[0.62\textwidth]{map_properties}{Map properties.}
+
+\begin{description}
+  \item[Name] shown in the map tree (many games also show it as location name).
+  \item[Tileset] the tileset of the map. Changing it keeps the tile ids.
+  \item[Dimensions] width and height in tiles. Making a map smaller removes tiles at the
+        right/bottom; use the \menu{Map} menu to add or remove rows/columns on other sides.
+  \item[Auto-Change BGM/BGS] music and background sound that start when the map is entered.
+        \ui{\dots} opens the audio dialog with preview (play/stop, volume, pitch).
+  \item[Encounters] the troops that can appear on this map and the average number of
+        steps between two encounters.
+\end{description}
+
+% ===========================================================================
+\section{The Map Editor}\label{sec:mapeditor}
+
+\subsection{Layers and view options}
+
+Every map has three tile layers. Layer 1 is the ground, layers 2 and 3 are drawn on top
+of it (and, depending on the tileset's priorities, above the player). Select the layer to
+edit in the toolbar or with \key{F5}, \key{F6}, \key{F7}. \key{F8} switches to event mode
+(Section~\ref{sec:events}).
+
+The layers above the current one are shown semi-transparent, so you always see what you are
+editing. The \menu{View} menu defines what else is shown:
+\begin{itemize}
+  \item \menu{All Layers} (\key{F3}) -- all three layers,
+  \item \menu{Current Layers and below} (\key{F2}) -- hides the layers above the current one.
+\end{itemize}
+
+\shot[0.8\textwidth]{map_layer1}{Layer 1 selected: the layers above (trees, houses, flowers)
+are drawn semi-transparent, so the ground stands out.}
+
+\subsection{Choosing tiles}
+
+Click a tile in the tileset panel to draw with it. Drag with the mouse to choose a
+rectangle of tiles which is then drawn as a whole (e.g.\ a complete house or tree).
+The first row contains the empty tile and the seven autotiles.
+
+\subsection{Drawing (Pen)}
+
+Select \menu{Draw $\rightarrow$ Pen} (\key{F9}).
+\begin{itemize}
+  \item \textbf{Left mouse button:} draws the chosen tiles; drag to paint continuously.
+        A multi-tile brush is repeated like a pattern while dragging.
+  \item \textbf{Right mouse button (pipette):} takes the tile under the mouse as brush and
+        selects it in the tileset panel. \textbf{Drag} with the right mouse button to take
+        a whole rectangle of the map as brush -- ideal to duplicate parts of a map.
+  \item \textbf{Autotiles} (water, paths, cliffs, \dots) automatically get the right borders
+        when they are painted; neighbouring autotiles are adjusted as well.
+\end{itemize}
+Drawing always affects the current layer only.
+
+\subsection{Selecting, moving and copying}
+
+Select \menu{Draw $\rightarrow$ Select} (toolbar) and drag a rectangle over the map.
+The selected area of \emph{all three layers} is lifted from the map and can be
+\begin{itemize}
+  \item moved by dragging it to another position,
+  \item copied (\key{Ctrl+C}), cut (\key{Ctrl+X}) or deleted (\key{Del}/\key{Backspace}),
+  \item pasted (\key{Ctrl+V}) -- also into another map or another project; the pasted part
+        appears as a new floating selection at the mouse position.
+\end{itemize}
+Clicking outside the selection puts it back into the map. A right click switches back to the
+pen.
+
+\subsection{Undo}
+
+\key{Ctrl+Z} undoes the last change of the current map (drawing, moving, events, map size,
+JSON imports, \dots). Every map has its own undo history, which is kept when you switch maps.
+
+\subsection{Zoom}
+
+Use the slider below the map view or \key{Ctrl}+mouse wheel to zoom in and out.
+
+\subsection{Changing the map size: the Map menu}
+
+\begin{tabularx}{\textwidth}{@{}lp{3.9cm}X@{}}
+\toprule
+Command & Shortcut & Function \\
+\midrule
+Shift Left/Right/Up/Down & \key{Ctrl+Shift+Arrow} & Moves all tiles and events by one tile (the map size stays the same). \\
+Extend Left/Right/Up/Down & \key{Ctrl+Alt+Arrow} & Adds one row/column on that side. Extending left/up moves the content (incl.\ events) accordingly. \\
+Crop Left/Right/Up/Down & \key{Ctrl+Alt+Shift+Arrow} & Asks how many rows/columns (up to 20) are removed on that side. \\
+Map JSON Import/Export & toolbar \texttt{\{\}} & Opens the AI dialog (Section~\ref{sec:ai}). \\
+\bottomrule
+\end{tabularx}
+
+All these operations can be undone with \key{Ctrl+Z}.
+
+\subsection{Saving a map as image}
+
+\menu{File $\rightarrow$ Save Map Pic} saves the complete current map (all layers and events)
+as PNG file.
+
+% ===========================================================================
+\section{Events}\label{sec:events}
+
+\subsection{Event mode}
+
+Press \key{F8} or the event button in the toolbar. Clicking a tile marks it; all event
+functions refer to the marked tile.
+
+\shot{main_window_events}{Event mode: the marked tile is highlighted.}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Action & How \\
+\midrule
+Create event & Double click an empty tile, or mark it and press \key{Enter}. \\
+Edit event & Double click the event, or mark it and press \key{Return}. \\
+Move event & Drag it with the left mouse button to a free tile. \\
+Copy / cut / paste & \key{Ctrl+C}, \key{Ctrl+X}, \key{Ctrl+V} (pastes onto the marked tile, also into other maps). \\
+Delete & \key{Del} or \key{Backspace}. \\
+Follow teleport & \key{F12}: opens the target map of the first \emph{Transfer Player} command of the marked event and marks the target tile. \\
+Jump to event & \key{Ctrl+E}: asks for an event id and scrolls to the event. \\
+Starting position & \menu{Edit $\rightarrow$ Set Starting Position}: the player starts the game on the marked tile. \\
+\bottomrule
+\end{tabularx}
+
+All these functions are also available in the context menu (right click on a tile).
+
+\subsection{The event dialog}
+
+\shot{event_dialog}{The event dialog.}
+
+An event has a name and one or more \emph{pages} (tabs). During the game the
+\emph{last} page whose conditions are fulfilled is active. The buttons at the top create,
+copy, paste, delete and clear pages. Each page contains:
+
+\begin{description}
+  \item[Conditions] up to two switches, a variable (\emph{value or above}) and a self switch.
+  \item[Graphics] the graphic of the event: a character sprite (with direction and pattern),
+        a single tile of the tileset or nothing. Click the preview to choose; the graphic
+        dialog also sets hue, opacity and blending.
+  \item[Autonomous Movement] Fixed, Random, Approach or a Custom move route; speed and
+        frequency.
+  \item[Options] Move Animation, Stop Animation, Direction Fix, Through, Always on Top.
+  \item[Trigger] Action Button, Player Touch, Event Touch, Autorun, Parallel Process.
+  \item[Event List] the command list (see below).
+\end{description}
+
+\ui{Ok} applies the changes and closes the dialog, \ui{Apply} applies them and keeps the
+dialog open, \ui{Cancel} discards them. Several event dialogs can be open at the same time.
+
+\subsection{Editing the command list}
+
+\begin{itemize}
+  \item \textbf{Insert a command:} select the line \emph{before which} the command should be
+        inserted and press \ui{Add Command} (or double click an empty line \texttt{@>}).
+  \item \textbf{Edit a command:} double click it.
+  \item \textbf{Copy/paste/delete:} select one or several lines and use \key{Ctrl+C},
+        \key{Ctrl+V}, \key{Del}. Copied commands can be pasted into other events, common
+        events and troop pages.
+\end{itemize}
+
+The commands are coloured by type, nested commands (inside conditions, choices and
+loops) are indented.
+
+\shot{event_command_dialog}{All event commands. Each button opens the editor of the command.}
+
+All event commands of RPG Maker XP are supported, each with its own dialog -- from
+\emph{Show Text} and \emph{Conditional Branch} over \emph{Transfer Player} (with a map
+preview to pick the destination) and \emph{Set Move Route} up to \emph{Script}.
+
+\subsection{Editing events as text (Edit Script)}\label{sec:eventscript}
+
+\ui{Edit Script} writes the command list of the current page into a temporary text file
+and opens it in your default text editor. Every time the file is saved, YaRXP reads it back
+and updates the command list immediately. A green banner reports success, a red one shows
+the line with a syntax error.
+
+The text format is a small, readable script language. Indentation (4 spaces) expresses the
+nesting of conditions, choices and loops. This is the page shown in
+Figure~\ref{fig:event_dialog} as text:
+
+\lstinputlisting{images/event_script.txt}
+
+Some further examples:
+
+\begin{lstlisting}
+show_text("Hello World")
+show_text:
+    First line
+    Second line
+end_show_text
+if switch(1) == ON:
+    show_text("Switch is on!")
+else:
+    self_switch(A) = ON
+endif
+script:
+    $game_switches[2] = true
+end_script
+wait(30)
+\end{lstlisting}
+
+Commands without a text form are kept as \texttt{raw(CODE, [parameters])}, so nothing gets
+lost. The folder \texttt{examples/} in the YaRXP source code contains an example file for
+every command.
+
+\begin{tip}
+The text form is well suited for large dialogues, for search \& replace -- and for AI
+assistants, which can write event scripts in this format.
+\end{tip}
+
+\subsection{Searching events}\label{sec:search}
+
+\menu{File $\rightarrow$ Search} (\key{Ctrl+F}) searches the events of \emph{all} maps for
+\begin{itemize}
+  \item a \textbf{text} (in messages, choices, comments, scripts, \dots; optionally also
+        texts in other commands, optionally ignoring the case),
+  \item the use of a \textbf{switch} or a \textbf{variable}.
+\end{itemize}
+Double clicking a result opens the map and the event dialog with the right page.
+
+\shot[0.85\textwidth]{search_dialog}{Searching for a text in all events.}
+
+% ===========================================================================
+\section{The Database Editors}\label{sec:database}
+
+The \menu{Editors} menu opens the database. All editors live in one window with one tab per
+category; several windows can be open at the same time.
+
+\subsection{Common functions}
+
+\begin{itemize}
+  \item The list on the left shows the entries (id and name). \ui{Change Maximum} sets the
+        number of entries.
+  \item \key{Ctrl+C} / \key{Ctrl+V} in the list copy an entry and paste it over the selected
+        one (also between projects).
+  \item \ui{Ok} applies all changes and closes the window, \ui{Apply} applies them,
+        \ui{Cancel} discards them.
+  \item \ui{\dots} buttons open a selection dialog for graphics (with preview) or audio files
+        (with play button, volume and pitch).
+\end{itemize}
+
+\subsection{Actors}
+\shot{editor_actors}{Actors.}
+Name, class, initial and final level, experience curve, the parameter curves (MaxHP, MaxSP,
+STR, DEX, AGI, INT), character and battler graphic and the starting equipment (each slot can
+be fixed). Click a parameter curve to edit it level by level, with quick settings (A--E)
+or \ui{Generate Curve} (values for level 1 and 99, fast or slow growth). The experience
+curve is defined by basis and inflation; the dialog shows the experience needed for each
+level.
+
+\subsection{Classes}
+\shot{editor_classes}{Classes.}
+Position (front, middle, rear), equippable weapons and armors, element and state
+efficiency (A--F) and the skills learned at a certain level.
+
+\subsection{Skills}
+\shot{editor_skills}{Skills.}
+Icon, description, scope, occasion, animations, menu use common event, SP cost, power, the
+attack factors (ATK-F, EVA-F, STR-F, DEX-F, AGI-F, INT-F), hit rate, PDEF-F, MDEF-F, variance,
+elements and state changes.
+
+\subsection{Items}
+\shot{editor_items}{Items.}
+Icon, description, scope, occasion, animations, common event, price, consumable, parameter
+increase, HP/SP recovery (absolute and in percent), hit rate, defense factors, variance,
+elements and state changes.
+
+\subsection{Weapons and Armors}
+\shot{editor_weapons}{Weapons.}
+Weapons: icon, description, animations, price, ATK, PDEF, MDEF, parameter bonuses, elements
+and states.
+\shot{editor_armors}{Armors.}
+Armors: kind (shield, helmet, body armor, accessory), price, PDEF, MDEF, evasion, parameter
+bonuses, auto state, element and state defense.
+
+\subsection{Enemies}
+\shot{editor_enemies}{Enemies.}
+Battler graphic, parameters, animations, element and state efficiency, EXP, gold, treasure
+(item, weapon or armor with probability) and the \emph{action patterns}: each action
+(attack, defend, escape, do nothing or a skill) has conditions (turn, HP, level, switch) and
+a rating.
+
+\subsection{Troops}
+\shot{editor_troops}{Troops.}
+The enemies of a battle on the battleback. Add enemies from the list, drag them to their
+position, \ui{Arrange} distributes them evenly, \ui{Autoname} creates the name from the
+enemies. The \emph{battle event pages} at the bottom work like map event pages; their
+conditions are turn, enemy/actor HP and switches, the span is battle, turn or moment.
+
+\subsection{States}
+\shot{editor_states}{States.}
+Animation, restriction, rating, flags (nonresistance, can't get EXP, slip damage, \dots),
+parameter changes in percent, release conditions and element/state defense.
+
+\subsection{Animations}
+\shot{editor_animations}{Animations.}
+The frame based battle animation editor:
+\begin{itemize}
+  \item choose the animation graphic and position (top, middle, bottom, screen) and the
+        number of frames,
+  \item select a frame on the left, place cells by clicking a pattern in the strip at the
+        bottom and then the preview; drag cells to move them, double click for properties
+        (pattern, position, zoom, angle, flip, opacity, blending),
+  \item \ui{Copy Frames}, \ui{Paste Last}, \ui{Clear Frames}, \ui{Tweening} (interpolates
+        between two frames), \ui{Cell Batch} (changes properties of many cells at once),
+        \ui{Entire Slide} (moves frames),
+  \item \emph{SE and Flash} timings with condition (none/hit/miss),
+  \item \ui{Play Hit} / \ui{Play Miss} preview the animation, \ui{[ED] Battler} chooses the
+        target battler of the preview.
+\end{itemize}
+
+\subsection{Tilesets}
+\shot{editor_tilesets}{Tilesets: passage mode.}
+Name, tileset graphic, the seven autotiles, panorama, fog and battleback. The buttons on the
+right choose what is edited by clicking the tiles:
+\begin{description}
+  \item[Passage] passable (\texttt{o}) or blocked (\texttt{x}).
+  \item[Passage (4 dir)] passability per direction; click the arrows.
+  \item[Priority] 0--5; tiles with priority $>0$ are drawn above the player.
+  \item[Bush Flag] the lower part of characters becomes semi-transparent (tall grass).
+  \item[Counter Flag] events can be talked to across this tile (shop counters).
+  \item[Terrain Flag] terrain tag 0--7 (used by scripts, e.g.\ for surfing or tall grass).
+\end{description}
+
+\subsection{Common Events}
+\shot{editor_commonevents}{Common Events.}
+Events that can be called from everywhere (\emph{Call Common Event}) or run automatically
+(trigger \emph{Autorun} or \emph{Parallel} while a switch is ON). The command list works
+exactly like the one of map events, including \ui{Edit Script}.
+
+\subsection{System}
+\shot{editor_system}{System.}
+Initial party, element names, system graphics (windowskin, title, gameover, battle
+transition), system music and sounds (title, battle, cursor, decision, \dots) and the
+\emph{words} of the game (currency, HP, SP, attack, \dots).
+
+\subsection{Scripts}
+\shot{editor_scripts}{Scripts.}
+The Ruby scripts (RGSS) of the game with syntax highlighting. \ui{Add} inserts a new
+script, \ui{Remove} deletes the selected one, \ui{Export all Scripts} writes every script
+into a folder as \texttt{001\_Name.rb}, \texttt{002\_\dots}.
+
+% ===========================================================================
+\section{Importing}\label{sec:import}
+
+\subsection{RGSSAD archives}\label{sec:rgssad}
+
+Distributed RPG Maker XP games often contain only a \texttt{Game.rgssad} archive instead of
+the \texttt{Data} and \texttt{Graphics} folders. \menu{File $\rightarrow$ Import RGSSAD}
+(or simply opening the \texttt{.rgssad} file) extracts the archive next to it and opens the
+extracted project.
+
+\begin{note}
+Only use this for games you are allowed to edit, e.g.\ your own game whose project folder
+got lost.
+\end{note}
+
+\subsection{Importing a map from another project}\label{sec:importmap}
+
+Right click in the map tree $\rightarrow$ \menu{Import}. Press \ui{Browse} and choose the
+\texttt{Game.rxproj} of the other project; its map tree appears on the left. Selecting a map
+shows it on the left side (original) and on the right side (converted).
+
+\shot{import_map}{Importing a map from another project. Left: original, right: converted to
+the tileset of this project.}
+
+\subsubsection*{Adjust Tileset}
+
+Usually the other project uses other tilesets. Choose the target tileset and press
+\ui{Adjust Tileset}: YaRXP compares the graphics of all used tiles (including the 48 shapes of
+every autotile and tiles used as event graphics) with the tiles of the target tileset and
+replaces every tile with the most similar one. Transparent pixels are compared correctly,
+small details are weighted so they do not get lost. The result line counts the tiles:
+
+\begin{description}
+  \item[identical / very similar] no mark,
+  \item[similar] yellow frame -- please check,
+  \item[without fitting tile] red frame -- the tileset has nothing comparable,
+  \item[different passability] blue frame -- the replacement looks right, but its passability
+        differs from the original tile.
+\end{description}
+
+\subsubsection*{Correcting tiles by hand}
+
+Click a tile on the right side. If the cell contains several layers, choose the layer first.
+The tile picker shows the original tile at the top and the target tileset; double click (or
+select and \ui{Ok}) the replacement, \ui{Empty} removes the tile. The choice applies to
+\emph{all} cells with the same original tile.
+
+\shot[0.55\textwidth]{tile_picker}{The tile picker: original at the top, target tileset
+below. Tiles marked with a red cross are blocked.}
+
+\subsubsection*{Add Missing Tiles}
+
+\ui{Add Missing Tiles\dots} copies all tiles without fitting replacement (red) into the
+target tileset -- either into the selected tileset or into a copy of it. The tileset graphic
+is extended, passability, priority and terrain flags are taken over, missing autotiles are
+added to free autotile slots. The map then uses the new tiles.
+
+\subsubsection*{Importing}
+
+\begin{description}
+  \item[Import Right] imports the converted map with the selected tileset.
+  \item[Import Left] imports the map unchanged, copies its tileset into this project (as new
+        tileset) and copies the tileset and autotile graphics.
+\end{description}
+
+Before importing, YaRXP checks the events of the map for references into the other project:
+switches and variables (with their names), items, actors, common events, transfers to maps
+and graphics/audio files that do not exist in this project. The check shows a summary and
+can copy missing graphic and audio files into this project. The imported map is added at the
+end of the map tree.
+
+\subsection{Creating a map from a screenshot}\label{sec:importscreenshot}
+
+Right click in the map tree $\rightarrow$ \menu{Import Screenshot}. This rebuilds a map from
+an image -- e.g.\ a screenshot of another game or a map image from the internet -- with the
+tiles of one of your tilesets.
+
+\shot{import_screenshot}{Screenshot import. Left: screenshot with the detected grid, right:
+the map built from the tileset.}
+
+\begin{enumerate}
+  \item \textbf{Choose tileset and screenshot} (\ui{Browse\dots}). The map name is taken
+        from the file name.
+  \item \textbf{Grid:} YaRXP detects the tile size of the screenshot and the position of the
+        grid automatically. Screenshots do not need to have 32 pixel tiles: 16 pixel tiles
+        (GBA games) and scaled images with non-integer tile sizes (e.g.\ 14.44\,px) work as
+        well. The left side shows the screenshot scaled to 32 pixels per tile with grid lines;
+        if the lines do not match the tiles, correct \ui{Tile size} and \ui{Offset X/Y} by
+        hand or press \ui{Detect Grid} again.
+  \item \textbf{Convert} finds the best tile for every cell:
+        \begin{itemize}
+          \item opaque tiles (incl.\ all autotile shapes) are placed on \emph{layer 1},
+          \item tiles with transparent parts (flowers, signs, fences, roofs, \dots) are only
+                compared on their visible pixels and placed on \emph{layer 2}; below them,
+                layer 1 gets a fitting ground tile (usually the surrounding grass).
+        \end{itemize}
+        Yellow frames mark tiles which are only similar, red frames cells without a fitting
+        tile (\ui{Show marks} toggles them).
+  \item \textbf{Correct:} click a tile on the right side and choose whether to change the tile
+        of layer 1, the tile of layer 2 or to remove the layer 2 tile; then pick the tile.
+        If other cells have the same result, YaRXP offers to change them as well.
+  \item \textbf{Import as New Map} creates the map with the given name.
+\end{enumerate}
+
+Both sides scroll together. \key{Esc} closes the dialog (also the map import dialog).
+
+\begin{tip}
+The result can only be as good as the tileset: a snow map needs snow tiles. Use the map
+editor afterwards to add events and to fix details.
+\end{tip}
+
+% ===========================================================================
+\section{AI-Assisted Map Editing}\label{sec:ai}
+
+AI assistants (e.g.\ chat or coding assistants with file access) can edit maps and events
+when they get them as files they understand. The AI dialog (\texttt{\{\}} in the toolbar or
+\menu{Map $\rightarrow$ Map JSON Import/Export}) does exactly that.
+
+\shot[0.8\textwidth]{json_dialog}{The AI dialog: every checked map is exported and watched.}
+
+\subsection{Workflow}
+
+\begin{enumerate}
+  \item Choose an \ui{AI Folder\dots} (asked automatically the first time). Give your AI
+        assistant access to this folder.
+  \item Check the maps the AI should work on. Every checked map is exported into
+        \texttt{<AI folder>/<map id>/}.
+  \item Ask the AI to change the map, e.g.\ \emph{``Add an NPC in front of the blue house
+        of map 1 who talks about the weather''}. The AI edits the files.
+  \item YaRXP watches the folder: every saved change is imported immediately, the map view is
+        updated and \texttt{map.png} / \texttt{map\_ascii.txt} are regenerated so the AI can
+        check its result. The status column shows the state of each map. Every import can be
+        undone with \key{Ctrl+Z}.
+  \item Unchecking a map (or \ui{Stop All}, or closing the dialog) imports pending changes and
+        deletes the map's folder again.
+\end{enumerate}
+
+Options (for maps checked afterwards): \ui{Include tiles} (without tiles only settings and
+events are exported), \ui{Tiles as rows} (readable layers, see below) and \ui{Compact} (no
+indentation). Double clicking a map opens it in the map view; \ui{Open AI Folder} opens the
+folder in the file manager.
+
+\subsection{Contents of a map folder}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+File & Content \\
+\midrule
+\texttt{README.md} & Explanation of all files and of the data format for the AI. \\
+\texttt{map.json} & The map without events: size, tileset, music, encounters and tiles. \\
+\texttt{events/EV001.json}, \dots & One file per event. New file = new event, deleted file = deleted event. \\
+\texttt{map.png} & Rendered map with coordinates; events are marked \texttt{E<id>}. \\
+\texttt{map\_ascii.txt} & Passability: \texttt{\#} blocked, \texttt{.} walkable, \texttt{+} partially blocked, \texttt{E} event. \\
+\texttt{tileset.png} & The tileset with tile ids (\texttt{id = 384 + 8 $\cdot$ row + column}). \\
+\texttt{context.json} & Names of switches, variables, items, actors, common events, maps, \dots \\
+\bottomrule
+\end{tabularx}
+
+With \ui{Tiles as rows}, the tiles are stored as one text line per map row and layer:
+
+\begin{lstlisting}
+"@data": {
+  "layers": [
+    ["384 384 385 386 ...", "384 400 401 ...", ...],   <- layer 1, one string per row
+    ["0 0 0 1024 1025 ...", ...],                       <- layer 2
+    [...]                                               <- layer 3
+  ]
+}
+\end{lstlisting}
+
+Tile ids: \texttt{0} empty, \texttt{48}--\texttt{383} autotiles (48 shapes per autotile;
+the editor fixes the shapes), \texttt{384}+ tileset tiles.
+
+% ===========================================================================
+\section{Exporting}\label{sec:export}
+
+\begin{description}
+  \item[Map image] \menu{File $\rightarrow$ Save Map Pic} (Section~\ref{sec:mapeditor}).
+  \item[Scripts] \ui{Export all Scripts} in the script editor.
+  \item[AI package] the AI dialog (Section~\ref{sec:ai}).
+\end{description}
+
+% ===========================================================================
+\section{Further Functions}
+
+\begin{description}
+  \item[Change Game Title] (\menu{File}) changes the title in \texttt{Game.ini}, which the
+        game shows as window title. All other lines of the file are kept.
+  \item[Open Project Folder] (\menu{File}) opens the project folder in the file manager.
+\end{description}
+
+% ===========================================================================
+\appendix
+\section{Keyboard Shortcuts}
+
+\begin{tabularx}{\textwidth}{@{}p{4.3cm}X@{}}
+\toprule
+Shortcut & Function \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{General}} \\
+\key{Ctrl+O} & Open project \\
+\key{Ctrl+S} & Save project \\
+\key{Ctrl+F} & Search events \\
+\key{Ctrl+J} & Jump to map \\
+\key{Ctrl+Z} & Undo (current map) \\
+\key{Esc} & Close import dialogs \\
+\multicolumn{2}{@{}l}{\textbf{Map view}} \\
+\key{F5} / \key{F6} / \key{F7} & Layer 1 / 2 / 3 \\
+\key{F8} & Event mode \\
+\key{F9} & Pen \\
+\key{F2} / \key{F3} & Show current layer and below / all layers \\
+\key{Ctrl}+wheel & Zoom \\
+\key{Ctrl+X} / \key{C} / \key{V} & Cut / copy / paste (selection or event) \\
+\key{Del}, \key{Backspace} & Delete selection or event \\
+\key{Ctrl+Shift+Arrow} & Shift map \\
+\key{Ctrl+Alt+Arrow} & Extend map \\
+\key{Ctrl+Alt+Shift+Arrow} & Crop map \\
+\multicolumn{2}{@{}l}{\textbf{Event mode}} \\
+\key{Enter} / \key{Return} & New event / edit event on the marked tile \\
+\key{F12} & Follow teleport \\
+\key{Ctrl+E} & Jump to event \\
+\multicolumn{2}{@{}l}{\textbf{Map tree}} \\
+\key{Space} & Map properties \\
+\key{Insert} & New map \\
+\key{Ctrl+C} / \key{Ctrl+V} & Copy / paste map \\
+\key{Del} & Delete map \\
+\multicolumn{2}{@{}l}{\textbf{Lists (events, database)}} \\
+\key{Ctrl+C} / \key{Ctrl+V} / \key{Del} & Copy / paste / delete entries or commands \\
+\bottomrule
+\end{tabularx}
+
+\section{Tile IDs}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+ID & Meaning \\
+\midrule
+0 & empty \\
+48--383 & autotiles: autotile $n$ (1--7) uses the ids $48n$ to $48n+47$, one per border shape \\
+384+ & tiles of the tileset graphic: $384 + 8\cdot\textit{row} + \textit{column}$ \\
+\bottomrule
+\end{tabularx}
+
+The map data is a table with the index $x + y\cdot\textit{width} + \textit{layer}\cdot
+\textit{width}\cdot\textit{height}$.
+
+\section{Current Limitations}
+
+Some menu entries exist but have no function yet: \menu{File $\rightarrow$ New},
+\menu{File $\rightarrow$ Export RGSSAD}, \menu{Edit $\rightarrow$ Redo},
+\menu{Draw $\rightarrow$ Rectangle Fill} and \menu{Flood Fill}, \menu{Help $\rightarrow$ About}.
+The \ui{Command} option of the event search is not available yet.
+
+
+\end{document}
