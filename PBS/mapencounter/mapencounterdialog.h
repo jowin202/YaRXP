@@ -7,7 +7,9 @@
 #include <QMessageBox>
 #include <QJsonDocument>
 #include <QKeyEvent>
+#include <QCloseEvent>
 #include <QInputDialog>
+#include <QStandardItemModel>
 
 class RPGDB;
 
@@ -23,15 +25,19 @@ public:
     explicit MapEncounterDialog(RPGDB *db, QWidget *parent = nullptr);
     ~MapEncounterDialog();
 
-    void keyPressEvent(QKeyEvent *e) {
+    void keyPressEvent(QKeyEvent *e) override {
         if(e->key() == Qt::Key_Escape)
-            this->on_button_cancel_clicked();
+            this->close();
     }
-
-
+    void closeEvent(QCloseEvent *e) override;
 
     void list_maps();
-    void change_current(int version_index, int map, int version);
+    void load_species();
+    void mark_maps();
+    void refresh_versions(int select_version);
+    void change_current(int version_index);
+    void add_encounter_type(const QString &type);
+    QString write_pbs_file();
 
 
 private slots:
@@ -46,15 +52,15 @@ private slots:
 
     void on_button_remove_version_clicked();
 
-    void on_button_add_encounter_clicked();
-
 private:
     Ui::MapEncounterDialog *ui;
     RPGDB *db;
     QJsonDocument encounters_file;
     QHash<int,QTreeWidgetItem*> id_map;
-    int current_id;
-    int current_map_array_index;
+    QStandardItemModel species_model;
+    int current_id = -1;
+    int pending_version = -1; //variant added by the user, created when it gets its first encounter type
+    bool modified = false;
 };
 
 #endif // MAPENCOUNTERDIALOG_H

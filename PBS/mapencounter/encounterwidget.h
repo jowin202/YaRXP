@@ -7,20 +7,27 @@
 #include <QJsonValue>
 #include <QJsonObject>
 #include <QMessageBox>
-
-#include <QCryptographicHash>
+#include <QAbstractItemModel>
 
 namespace Ui {
 class EncounterWidget;
 }
 
+class EncounterSlot;
+
+//one encounter type (Land, Water, ...) of a map with its Pokemon
 class EncounterWidget : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit EncounterWidget(QJsonArray encounters_data, int index, QWidget *parent = nullptr);
+    explicit EncounterWidget(QJsonArray encounters_data, int index, QAbstractItemModel *species, QWidget *parent = nullptr);
     ~EncounterWidget();
+
+    //the encounter types of Pokemon Essentials
+    struct TypeInfo { QString name; QString description; int step_chance; };
+    static const QList<TypeInfo> &type_infos();
+    static TypeInfo type_info(const QString &name);
 
     QString type();
     int step_chance();
@@ -28,7 +35,7 @@ public:
 
 private slots:
     void update_slots();
-
+    void update_shares();
 
     void on_button_add_slot_clicked();
 
@@ -39,9 +46,13 @@ signals:
     void encounter_widget_deleted();
 
 private:
+    EncounterSlot *add_slot(QJsonArray data);
+
     Ui::EncounterWidget *ui;
     QJsonArray encounters_data;
     int index;
+    QString type_name;
+    QAbstractItemModel *species;
 };
 
 #endif // ENCOUNTERWIDGET_H
