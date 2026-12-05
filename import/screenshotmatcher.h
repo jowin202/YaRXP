@@ -5,7 +5,6 @@
 #include <QImage>
 #include <QVector>
 #include <QPoint>
-#include <vector>
 
 /*
  * ScreenshotMatcher – converts a screenshot of a map into tile ids of a tileset.
@@ -68,18 +67,20 @@ private:
 
     //screenshot as float rgb
     int img_w = 0, img_h = 0;
-    std::vector<float> pixels;
+    QVector<float> pixels;
     QList<QPoint> sample_points; //for the grid detection
 
     //opaque candidates
-    std::vector<int> opaque_ids;
-    std::vector<float> opaque_f;   //N per tile
-    std::vector<float> opaque_f4;  //N4 per tile
+    QVector<int> opaque_ids;
+    QVector<float> opaque_f;   //N per tile
+    QVector<float> opaque_f4;  //N4 per tile
     //overlay candidates
-    std::vector<int> overlay_ids;
-    std::vector<float> overlay_f;  //N per tile, color where visible
-    std::vector<float> overlay_a;  //N per tile, alpha 0..1 (repeated per channel)
-    std::vector<float> overlay_asum;
+    QVector<int> overlay_ids;
+    QVector<float> overlay_f;  //N per tile, color where visible
+    QVector<float> overlay_a;  //N per tile, alpha 0..1 (repeated per channel)
+    QVector<float> overlay_asum;
+    QVector<float> overlay_f4; //N4 per tile
+    QVector<float> overlay_a4; //N4 per tile
 };
 
 #endif // SCREENSHOTMATCHER_H
