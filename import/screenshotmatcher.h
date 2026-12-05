@@ -1,0 +1,85 @@
+#ifndef SCREENSHOTMATCHER_H
+#define SCREENSHOTMATCHER_H
+
+#include <QThread>
+#include <QImage>
+#include <QVector>
+#include <QPoint>
+#include <vector>
+
+/*
+ * ScreenshotMatcher – converts a screenshot of a map into tile ids of a tileset.
+ *
+ * The screenshot is divided into cells of tile_size x tile_size pixels (tile_size may be
+ * non-integer, e.g. for downscaled screenshots), starting at (offset_x, offset_y).
+ * Every cell is compared at low resolution with the tiles of the tileset:
+ *  - opaque tiles (incl. all autotile shapes) are candidates for the ground (layer 1)
+ *  - tiles with transparent pixels are only compared on their visible pixels and are put
+ *    on layer 2, with a ground tile (the cell's own best ground, a neighbour's ground or
+ *    one of the most common grounds, e.g. grass) underneath on layer 1.
+ *
+ * Mode DETECT estimates tile size and offset first (period of the image gradient, then
+ * the grid which fits the tileset best), mode CONVERT uses the given grid.
+ */
+class ScreenshotMatcher : public QThread
+{
+    Q_OBJECT
+public:
+    enum Mode { DETECT, CONVERT };
+
+    //tileset image (8 tiles wide) and autotiles image as built by ImportDialog::get_autotiles_image
+    ScreenshotMatcher(Mode mode, QImage screenshot, QImage tileset, QImage autotiles,
+                      double tile_size, double offset_x, double offset_y, QObject *parent = nullptr);
+
+    //distance thresholds (mean difference per color channel, 0..255)
+    static constexpr float GOOD = 16;
+    static constexpr float ROUGH = 28;
+
+    static int cells_x(int width, double tile_size, double offset)
+    { return tile_size <= 0 ? 0 : qMax(0, int((width - offset) / tile_size + 1e-6)); }
+
+    void run() override;
+
+signals:
+    void progress_start(int max);
+    void progress(int value);
+    void grid_detected(double tile_size, double offset_x, double offset_y);
+    //ground/overlay: one tile id per cell (overlay 0 = none), distance per cell
+    void has_result(int width, int height, QVector<int> ground, QVector<int> overlay, QVector<float> distance);
+
+private:
+    static const int R = 8;  //comparison resolution (R x R per tile)
+    static const int R4 = 4; //coarse resolution for the grid search
+    static const int N = R * R * 3;
+    static const int N4 = R4 * R4 * 3;
+
+    void build_candidates();
+    void prepare_image();
+    void sample_cell(double s, double ox, double oy, int cx, int cy, int res, float *out) const;
+    QList<double> period_candidates() const;
+    void choose_sample_points();
+    float grid_score(double s, double ox, double oy, int res) const;
+    void detect();
+    void convert();
+
+    Mode mode;
+    QImage screenshot, tileset, autotiles;
+    double tile_size, offset_x, offset_y;
+
+    //screenshot as float rgb
+    int img_w = 0, img_h = 0;
+    std::vector<float> pixels;
+    QList<QPoint> sample_points; //for the grid detection
+
+    //opaque candidates
+    std::vector<int> opaque_ids;
+    std::vector<float> opaque_f;   //N per tile
+    std::vector<float> opaque_f4;  //N4 per tile
+    //overlay candidates
+    std::vector<int> overlay_ids;
+    std::vector<float> overlay_f;  //N per tile, color where visible
+    std::vector<float> overlay_a;  //N per tile, alpha 0..1 (repeated per channel)
+    std::vector<float> overlay_asum;
+};
+
+#endif // SCREENSHOTMATCHER_H

@@ -17,12 +17,15 @@
 #include <QMouseEvent>
 #include <QCheckBox>
 #include <QCryptographicHash>
+#include <QShortcut>
 
 ImportDialog::ImportDialog(RPGDB *db, QWidget *parent) :
     QWidget(parent),
     ui(new Ui::ImportDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose);
+    new QShortcut(QKeySequence(Qt::Key_Escape), this, this, &QWidget::close);
     this->db = db;
     this->db->fill_combo(this->ui->combo_tileset,RPGDB::TILESETS, true, 3);
     this->ui->combo_tileset->setCurrentIndex(0);

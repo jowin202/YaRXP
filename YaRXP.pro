@@ -153,7 +153,7 @@ SOURCES += \
     import/eventreferencecheck.cpp \
     import/importdialog.cpp \
     import/importscreenshotdialog.cpp \
-    import/screenshotanalysisthread.cpp \
+    import/screenshotmatcher.cpp \
     import/tilepickerdialog.cpp \
     import/tilesetcompare.cpp \
     main.cpp \
@@ -296,7 +296,7 @@ HEADERS += \
     import/eventreferencecheck.h \
     import/importdialog.h \
     import/importscreenshotdialog.h \
-    import/screenshotanalysisthread.h \
+    import/screenshotmatcher.h \
     import/tilepickerdialog.h \
     import/tilesetcompare.h \
     mainwindow.h \

@@ -1,0 +1,578 @@
+#include "screenshotmatcher.h"
+
+#include <QSet>
+#include <QHash>
+#include <QByteArray>
+#include <cmath>
+#include <algorithm>
+#include <limits>
+#include <thread>
+
+ScreenshotMatcher::ScreenshotMatcher(Mode mode, QImage screenshot, QImage tileset, QImage autotiles,
+                                     double tile_size, double offset_x, double offset_y, QObject *parent)
+    : QThread(parent), mode(mode), screenshot(screenshot), tileset(tileset), autotiles(autotiles),
+      tile_size(tile_size), offset_x(offset_x), offset_y(offset_y)
+{
+}
+
+void ScreenshotMatcher::run()
+{
+    if (this->screenshot.isNull()) return;
+    this->prepare_image();
+    this->build_candidates();
+    if (this->opaque_ids.empty()) return;
+
+    if (this->mode == DETECT)
+        this->detect();
+    else
+        this->convert();
+}
+
+// ---------------------------------------------------------------------------
+// preparation
+// ---------------------------------------------------------------------------
+
+void ScreenshotMatcher::prepare_image()
+{
+    QImage img = this->screenshot.convertToFormat(QImage::Format_RGB32);
+    img_w = img.width();
+    img_h = img.height();
+    pixels.resize(size_t(img_w) * img_h * 3);
+    for (int y = 0; y < img_h; y++)
+    {
+        const QRgb *line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+        float *out = &pixels[size_t(y) * img_w * 3];
+        for (int x = 0; x < img_w; x++)
+        {
+            out[3*x] = qRed(line[x]);
+            out[3*x+1] = qGreen(line[x]);
+            out[3*x+2] = qBlue(line[x]);
+        }
+    }
+}
+
+void ScreenshotMatcher::build_candidates()
+{
+    QSet<QByteArray> seen; //identical tiles are only compared once (the first one wins)
+
+    auto add = [&](const QImage &img, int tx, int ty, int id)
+    {
+        QImage t = img.copy(32 * tx, 32 * ty, 32, 32).convertToFormat(QImage::Format_ARGB32);
+        float f[N];
+        float a[R * R];
+        float amin = 1, asum = 0;
+        for (int by = 0; by < R; by++)
+        {
+            for (int bx = 0; bx < R; bx++)
+            {
+                float sa = 0, sr = 0, sg = 0, sb = 0;
+                for (int py = 0; py < 32 / R; py++)
+                {
+                    const QRgb *line = reinterpret_cast<const QRgb*>(t.constScanLine(by * (32 / R) + py));
+                    for (int px = 0; px < 32 / R; px++)
+                    {
+                        QRgb p = line[bx * (32 / R) + px];
+                        float al = qAlpha(p) / 255.0f;
+                        sa += al;
+                        sr += qRed(p) * al;
+                        sg += qGreen(p) * al;
+                        sb += qBlue(p) * al;
+                    }
+                }
+                int k = by * R + bx;
+                a[k] = sa / ((32 / R) * (32 / R));
+                f[3*k] = sa > 0 ? sr / sa : 0;
+                f[3*k+1] = sa > 0 ? sg / sa : 0;
+                f[3*k+2] = sa > 0 ? sb / sa : 0;
+                amin = qMin(amin, a[k]);
+                asum += a[k];
+            }
+        }
+        float amean = asum / (R * R);
+        if (amean < 0.08f) return; //(almost) empty
+
+        QByteArray key;
+        key.reserve(N + R * R);
+        for (int i = 0; i < N; i++) key.append(char(int(f[i]) >> 2));
+        for (int i = 0; i < R * R; i++) key.append(char(int(a[i] * 63)));
+        if (seen.contains(key)) return;
+        seen.insert(key);
+
+        if (amin > 0.98f)
+        {
+            opaque_ids.push_back(id);
+            opaque_f.insert(opaque_f.end(), f, f + N);
+            //coarse features: 2x2 average
+            for (int y = 0; y < R4; y++)
+                for (int x = 0; x < R4; x++)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        int s = R / R4;
+                        float sum = 0;
+                        for (int dy = 0; dy < s; dy++)
+                            for (int dx = 0; dx < s; dx++)
+                                sum += f[3 * ((y * s + dy) * R + x * s + dx) + c];
+                        opaque_f4.push_back(sum / (s * s));
+                    }
+        }
+        else
+        {
+            overlay_ids.push_back(id);
+            overlay_f.insert(overlay_f.end(), f, f + N);
+            float s = 0;
+            for (int k = 0; k < R * R; k++)
+                for (int c = 0; c < 3; c++)
+                {
+                    overlay_a.push_back(a[k]);
+                    s += a[k];
+                }
+            overlay_asum.push_back(s);
+        }
+    };
+
+    //autotiles first: if a tile exists as autotile and as normal tile, the autotile is used
+    for (int ty = 0; ty < this->autotiles.height() / 32; ty++)
+        for (int tx = 0; tx < 8; tx++)
+        {
+            int id = 8 * ty + tx;
+            if (id >= 48 && id < 384)
+                add(this->autotiles, tx, ty, id);
+        }
+    for (int ty = 0; ty < this->tileset.height() / 32; ty++)
+        for (int tx = 0; tx < 8 && tx < this->tileset.width() / 32; tx++)
+            add(this->tileset, tx, ty, 384 + 8 * ty + tx);
+}
+
+// ---------------------------------------------------------------------------
+// sampling
+// ---------------------------------------------------------------------------
+
+//averages the area of one cell down to res x res pixels (4x4 bilinear samples per pixel)
+void ScreenshotMatcher::sample_cell(double s, double ox, double oy, int cx, int cy, int res, float *out) const
+{
+    const int SUB = 4;
+    double step = s / res;
+    double x_start = ox + cx * s;
+    double y_start = oy + cy * s;
+    for (int py = 0; py < res; py++)
+    {
+        for (int px = 0; px < res; px++)
+        {
+            float acc[3] = {0, 0, 0};
+            for (int sy = 0; sy < SUB; sy++)
+            {
+                double y = y_start + (py + (sy + 0.5) / SUB) * step - 0.5;
+                y = qBound(0.0, y, double(img_h - 1));
+                int y0 = int(y);
+                int y1 = qMin(y0 + 1, img_h - 1);
+                float fy = float(y - y0);
+                for (int sx = 0; sx < SUB; sx++)
+                {
+                    double x = x_start + (px + (sx + 0.5) / SUB) * step - 0.5;
+                    x = qBound(0.0, x, double(img_w - 1));
+                    int x0 = int(x);
+                    int x1 = qMin(x0 + 1, img_w - 1);
+                    float fx = float(x - x0);
+                    const float *p00 = &pixels[(size_t(y0) * img_w + x0) * 3];
+                    const float *p01 = &pixels[(size_t(y0) * img_w + x1) * 3];
+                    const float *p10 = &pixels[(size_t(y1) * img_w + x0) * 3];
+                    const float *p11 = &pixels[(size_t(y1) * img_w + x1) * 3];
+                    for (int c = 0; c < 3; c++)
+                        acc[c] += (p00[c] * (1 - fx) + p01[c] * fx) * (1 - fy) + (p10[c] * (1 - fx) + p11[c] * fx) * fy;
+                }
+            }
+            for (int c = 0; c < 3; c++)
+                out[3 * (py * res + px) + c] = acc[c] / (SUB * SUB);
+        }
+    }
+}
+
+static inline float l1(const float *a, const float *b, int n)
+{
+    float s = 0;
+    for (int i = 0; i < n; i++)
+        s += std::fabs(a[i] - b[i]);
+    return s / n;
+}
+
+// ---------------------------------------------------------------------------
+// grid detection
+// ---------------------------------------------------------------------------
+
+//tile sizes for which the image gradient repeats (the tile size or a multiple of it)
+QList<double> ScreenshotMatcher::period_candidates() const
+{
+    std::vector<float> gray(size_t(img_w) * img_h);
+    for (size_t i = 0; i < gray.size(); i++)
+        gray[i] = 0.299f * pixels[3*i] + 0.587f * pixels[3*i+1] + 0.114f * pixels[3*i+2];
+
+    const double D_MIN = 8, D_MAX = 80, D_STEP = 0.25;
+    int count = int((D_MAX - D_MIN) / D_STEP) + 1;
+    std::vector<double> v(count, 0);
+
+    for (int dir = 0; dir < 2; dir++)
+    {
+        //gradient along the direction, lines sampled with step 2
+        int len = dir == 0 ? img_w : img_h;
+        int lines = dir == 0 ? img_h : img_w;
+        if (len < D_MAX + 4) continue;
+        std::vector<std::vector<float>> g;
+        double norm = 0;
+        for (int l = 0; l < lines; l += 2)
+        {
+            std::vector<float> line(len - 1);
+            for (int i = 0; i < len - 1; i++)
+            {
+                float a = dir == 0 ? gray[size_t(l) * img_w + i] : gray[size_t(i) * img_w + l];
+                float b = dir == 0 ? gray[size_t(l) * img_w + i + 1] : gray[size_t(i + 1) * img_w + l];
+                line[i] = b - a;
+                norm += std::fabs(line[i]);
+            }
+            g.push_back(line);
+        }
+        norm /= double(g.size()) * (len - 1);
+        if (norm <= 0) continue;
+
+        for (int k = 0; k < count; k++)
+        {
+            double d = D_MIN + k * D_STEP;
+            int i0 = int(d);
+            float fr = float(d - i0);
+            double sum = 0;
+            long n = 0;
+            for (const std::vector<float> &line : g)
+            {
+                int m = int(line.size()) - i0 - 1;
+                for (int i = 0; i < m; i++)
+                    sum += std::fabs(line[i] - ((1 - fr) * line[i + i0] + fr * line[i + i0 + 1]));
+                n += qMax(0, m);
+            }
+            if (n > 0)
+                v[k] += sum / n / norm;
+        }
+    }
+
+    auto v_at = [&](double d) { return v[qBound(0, int(std::lround((d - D_MIN) / D_STEP)), count - 1)]; };
+
+    //score of a tile size: self similarity at s and 2s
+    QList<QPair<double,double>> scores; //score, size
+    std::vector<double> sc;
+    QList<double> sizes;
+    for (double s = 10; s <= 40; s += D_STEP)
+    {
+        sizes.append(s);
+        sc.push_back((v_at(s) + v_at(2 * s)) / 2);
+    }
+    for (int i = 0; i < int(sc.size()); i++)
+    {
+        bool minimum = (i == 0 || sc[i] <= sc[i - 1]) && (i + 1 == int(sc.size()) || sc[i] <= sc[i + 1]);
+        if (minimum)
+            scores.append(qMakePair(sc[i], sizes.at(i)));
+    }
+    std::sort(scores.begin(), scores.end());
+
+    QList<double> result;
+    auto add = [&](double s) {
+        if (s < 10 || s > 64) return;
+        for (double r : result)
+            if (std::fabs(r - s) < 0.1) return;
+        result.append(s);
+    };
+    //integer tile sizes are the most common (unscaled screenshots)
+    for (int i = 0; i < scores.count() && i < 3; i++)
+    {
+        double s = scores.at(i).second;
+        if (std::fabs(s - std::round(s)) <= 0.25) add(std::round(s));
+        if (std::fabs(s / 2 - std::round(s / 2)) <= 0.25) add(std::round(s / 2));
+        add(s);
+        add(s / 2);
+    }
+    if (result.isEmpty())
+    {
+        add(16);
+        add(32);
+    }
+    return result;
+}
+
+//fixed points of the screenshot with structure (flat areas fit any grid)
+void ScreenshotMatcher::choose_sample_points()
+{
+    sample_points.clear();
+    quint32 state = 12345;
+    QList<QPair<float,QPoint>> candidates;
+    for (int k = 0; k < 1500; k++)
+    {
+        state = state * 1103515245u + 12345u;
+        int x = int((state >> 8) % quint32(qMax(1, img_w)));
+        state = state * 1103515245u + 12345u;
+        int y = int((state >> 8) % quint32(qMax(1, img_h)));
+        //color variation in the surrounding
+        float sum = 0;
+        int n = 0;
+        for (int dy = -8; dy < 8; dy += 2)
+            for (int dx = -8; dx < 8; dx += 2)
+            {
+                int x1 = qBound(0, x + dx, img_w - 2), y1 = qBound(0, y + dy, img_h - 1);
+                const float *p = &pixels[(size_t(y1) * img_w + x1) * 3];
+                sum += std::fabs(p[0] - p[3]) + std::fabs(p[1] - p[4]) + std::fabs(p[2] - p[5]);
+                n++;
+            }
+        candidates.append(qMakePair(-sum / n, QPoint(x, y)));
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const QPair<float,QPoint> &a, const QPair<float,QPoint> &b){ return a.first < b.first; });
+    //the most structured half, but not only one region: every second one of the top
+    for (int k = 0; k < candidates.count() && sample_points.count() < 160; k += 3)
+        sample_points.append(candidates.at(k).second);
+}
+
+//mean of the better 75 % of the distances of the sample cells to their best opaque tile (low = grid fits)
+float ScreenshotMatcher::grid_score(double s, double ox, double oy, int res) const
+{
+    int nx = cells_x(img_w, s, ox);
+    int ny = cells_x(img_h, s, oy);
+    if (nx < 2 || ny < 2 || sample_points.isEmpty()) return std::numeric_limits<float>::max();
+
+    int n = res * res * 3;
+    const std::vector<float> &features = res == R ? opaque_f : opaque_f4;
+    //the sample cells are independent: split them among several threads
+    int count = sample_points.count();
+    std::vector<float> dists(count);
+    size_t no = opaque_ids.size();
+    auto work = [&](int from, int to)
+    {
+        float cell[N];
+        for (int k = from; k < to; k++)
+        {
+            const QPoint &p = sample_points.at(k);
+            int cx = qBound(0, int(std::floor((p.x() - ox) / s)), nx - 1);
+            int cy = qBound(0, int(std::floor((p.y() - oy) / s)), ny - 1);
+            this->sample_cell(s, ox, oy, cx, cy, res, cell);
+            float best = std::numeric_limits<float>::max();
+            for (size_t j = 0; j < no; j++)
+                best = qMin(best, l1(cell, &features[j * n], n));
+            dists[k] = best;
+        }
+    };
+    int threads = qBound(1, int(std::thread::hardware_concurrency()), 16);
+    std::vector<std::thread> pool;
+    for (int t = 1; t < threads; t++)
+        pool.emplace_back(work, count * t / threads, count * (t + 1) / threads);
+    work(0, count / threads);
+    for (std::thread &t : pool)
+        t.join();
+
+    std::sort(dists.begin(), dists.end());
+    size_t keep = qMax(size_t(1), dists.size() * 3 / 4);
+    double sum = 0;
+    for (size_t k = 0; k < keep; k++) sum += dists[k];
+    return float(sum / keep);
+}
+
+void ScreenshotMatcher::detect()
+{
+    this->choose_sample_points();
+    QList<double> sizes = this->period_candidates();
+    const int OFFSETS = 8;
+    int total = sizes.count() * OFFSETS * OFFSETS + 3 * 25 + 25 + 16;
+    emit progress_start(total);
+    int done = 0;
+
+    //1. coarse: all candidate sizes, 8 x 8 offsets
+    struct Grid { float score; double s, ox, oy; };
+    QList<Grid> grids;
+    for (double s : sizes)
+    {
+        for (int i = 0; i < OFFSETS; i++)
+        {
+            for (int j = 0; j < OFFSETS; j++)
+            {
+                double ox = i * s / OFFSETS;
+                double oy = j * s / OFFSETS;
+                grids.append({this->grid_score(s, ox, oy, R4), s, ox, oy});
+                emit progress(++done);
+            }
+        }
+    }
+    std::sort(grids.begin(), grids.end(), [](const Grid &a, const Grid &b){ return a.score < b.score; });
+
+    //2. fine: the best ones at full resolution, offset in smaller steps
+    const int KEEP = 3;
+    auto wrap = [](double o, double s) { o = std::fmod(o, s); return o < 0 ? o + s : o; };
+    Grid best = {std::numeric_limits<float>::max(), sizes.first(), 0, 0};
+    for (int g = 0; g < KEEP && g < grids.count(); g++)
+    {
+        const Grid c = grids.at(g);
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dy = -2; dy <= 2; dy++)
+            {
+                double ox = wrap(c.ox + dx * c.s / 16, c.s), oy = wrap(c.oy + dy * c.s / 16, c.s);
+                float score = this->grid_score(c.s, ox, oy, R);
+                if (score < best.score)
+                    best = {score, c.s, ox, oy};
+                emit progress(++done);
+            }
+    }
+    Grid start = best;
+    for (int dx = -2; dx <= 2; dx++)
+        for (int dy = -2; dy <= 2; dy++)
+        {
+            double ox = wrap(start.ox + dx * start.s / 64, start.s), oy = wrap(start.oy + dy * start.s / 64, start.s);
+            float score = this->grid_score(start.s, ox, oy, R);
+            if (score < best.score)
+                best = {score, start.s, ox, oy};
+            emit progress(++done);
+        }
+
+    //3. tile size in small steps (scaled around the image center, so the grid stays in place there)
+    start = best;
+    double cx = img_w / 2.0, cy = img_h / 2.0;
+    for (int ds = -8; ds <= 8; ds++)
+    {
+        if (ds == 0) continue;
+        double s = start.s + ds * 0.0625;
+        double ox = wrap(cx - (cx - start.ox) * s / start.s, s);
+        double oy = wrap(cy - (cy - start.oy) * s / start.s, s);
+        //the scaling is never exact: small offset correction
+        for (int d = 0; d < 5; d++)
+        {
+            double ox2 = ox + (d == 1 ? 1 : d == 2 ? -1 : 0) * s / 32;
+            double oy2 = oy + (d == 3 ? 1 : d == 4 ? -1 : 0) * s / 32;
+            float score = this->grid_score(s, wrap(ox2, s), wrap(oy2, s), R);
+            if (score < best.score - 0.05f)
+                best = {score, s, wrap(ox2, s), wrap(oy2, s)};
+        }
+        emit progress(++done);
+    }
+
+    emit grid_detected(best.s, best.ox, best.oy);
+}
+
+// ---------------------------------------------------------------------------
+// conversion
+// ---------------------------------------------------------------------------
+
+void ScreenshotMatcher::convert()
+{
+    double s = this->tile_size;
+    int nx = cells_x(img_w, s, offset_x);
+    int ny = cells_x(img_h, s, offset_y);
+    int n = nx * ny;
+    if (n <= 0) return;
+    emit progress_start(2 * n);
+
+    std::vector<float> cells(size_t(n) * N);
+    for (int i = 0; i < n; i++)
+        this->sample_cell(s, offset_x, offset_y, i % nx, i / nx, R, &cells[size_t(i) * N]);
+
+    //1. best opaque tiles (ground)
+    const int TOP_G = 4;
+    size_t no = opaque_ids.size();
+    std::vector<int> g_best(n);
+    std::vector<float> g_dist(n);
+    std::vector<std::vector<int>> g_top(n);
+    for (int i = 0; i < n; i++)
+    {
+        const float *x = &cells[size_t(i) * N];
+        std::vector<QPair<float,int>> top; //sorted, at most TOP_G
+        for (size_t j = 0; j < no; j++)
+        {
+            float d = l1(x, &opaque_f[j * N], N);
+            if (int(top.size()) < TOP_G || d < top.back().first)
+            {
+                auto it = std::upper_bound(top.begin(), top.end(), qMakePair(d, int(j)));
+                top.insert(it, qMakePair(d, int(j)));
+                if (int(top.size()) > TOP_G) top.pop_back();
+            }
+        }
+        g_best[i] = top.front().second;
+        g_dist[i] = top.front().first;
+        for (const auto &t : top) g_top[i].push_back(t.second);
+        if (i % 64 == 0) emit progress(i);
+    }
+
+    //most common grounds (e.g. grass) are always tried below overlays
+    QHash<int,int> count;
+    for (int g : g_best) count[g]++;
+    QList<QPair<int,int>> common_list;
+    for (auto it = count.constBegin(); it != count.constEnd(); ++it)
+        common_list.append(qMakePair(-it.value(), it.key()));
+    std::sort(common_list.begin(), common_list.end());
+    QList<int> common;
+    for (int i = 0; i < common_list.count() && i < 4; i++)
+        common.append(common_list.at(i).second);
+
+    QVector<int> ground(n), overlay(n, 0);
+    QVector<float> distance(n);
+    for (int i = 0; i < n; i++)
+    {
+        ground[i] = opaque_ids[g_best[i]];
+        distance[i] = g_dist[i];
+    }
+
+    //2. overlays (compared on their visible pixels) on top of a ground tile
+    const int TOP_O = 8;
+    size_t nv = overlay_ids.size();
+    std::vector<float> comp(N);
+    for (int i = 0; i < n && nv > 0; i++)
+    {
+        const float *x = &cells[size_t(i) * N];
+        std::vector<QPair<float,int>> top;
+        for (size_t j = 0; j < nv; j++)
+        {
+            const float *f = &overlay_f[j * N];
+            const float *a = &overlay_a[j * N];
+            float sum = 0;
+            for (int k = 0; k < N; k++)
+                sum += std::fabs(x[k] - f[k]) * a[k];
+            float d = sum / overlay_asum[j];
+            if (int(top.size()) < TOP_O || d < top.back().first)
+            {
+                auto it = std::upper_bound(top.begin(), top.end(), qMakePair(d, int(j)));
+                top.insert(it, qMakePair(d, int(j)));
+                if (int(top.size()) > TOP_O) top.pop_back();
+            }
+        }
+
+        int cx = i % nx, cy = i / nx;
+        QList<int> grounds;
+        auto add_ground = [&](int g) { if (!grounds.contains(g)) grounds.append(g); };
+        for (int g : g_top[i]) add_ground(g);
+        for (int g : common) add_ground(g);
+        if (cx > 0) add_ground(g_best[i - 1]);
+        if (cx + 1 < nx) add_ground(g_best[i + 1]);
+        if (cy > 0) add_ground(g_best[i - nx]);
+        if (cy + 1 < ny) add_ground(g_best[i + nx]);
+
+        float best = g_dist[i] - 0.5f; //an overlay has to be clearly better
+        int best_g = -1, best_o = -1;
+        for (const auto &t : top)
+        {
+            const float *f = &overlay_f[size_t(t.second) * N];
+            const float *a = &overlay_a[size_t(t.second) * N];
+            for (int g : grounds)
+            {
+                const float *gf = &opaque_f[size_t(g) * N];
+                float sum = 0;
+                for (int k = 0; k < N; k++)
+                    sum += std::fabs(x[k] - (f[k] * a[k] + gf[k] * (1 - a[k])));
+                float d = sum / N;
+                if (d < best)
+                {
+                    best = d;
+                    best_g = g;
+                    best_o = t.second;
+                }
+            }
+        }
+        if (best_o >= 0)
+        {
+            ground[i] = opaque_ids[best_g];
+            overlay[i] = overlay_ids[best_o];
+            distance[i] = best;
+        }
+        if (i % 64 == 0) emit progress(n + i);
+    }
+    emit progress(2 * n);
+    emit has_result(nx, ny, ground, overlay, distance);
+}

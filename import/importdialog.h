@@ -40,7 +40,7 @@ public:
     void draw_map_to_label(RPGDB *currentdb, QLabel *target, QJsonObject tileset, QJsonObject map,
                            QVector<int> marks = QVector<int>());
 
-    QImage get_autotiles_image(RPGDB *currentdb, QJsonObject tileset);
+    static QImage get_autotiles_image(RPGDB *currentdb, QJsonObject tileset);
 
     enum { MARK_NONE, MARK_ROUGH, MARK_PASSAGE, MARK_POOR };
 
