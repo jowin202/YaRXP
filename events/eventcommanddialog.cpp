@@ -103,11 +103,41 @@ EventCommandDialog::EventCommandDialog(QListWidget *list, RPGDB *db, RPGMapContr
     this->current = current;
     this->indent = ((EventListItem*)list->item(current))->get_obj().value("@indent").toInt();
 
+    this->ui->line_search->setFocus(); //typing starts searching right away
 }
 
 EventCommandDialog::~EventCommandDialog()
 {
     delete ui;
+}
+
+//hide all command buttons that do not contain every typed word
+void EventCommandDialog::on_line_search_textChanged(const QString &text)
+{
+    QStringList words = text.split(' ', Qt::SkipEmptyParts);
+    for (QPushButton *button : this->findChildren<QPushButton*>())
+    {
+        QString name = button->text().remove('&');
+        bool match = true;
+        for (const QString &word : words)
+            if (!name.contains(word, Qt::CaseInsensitive))
+                match = false;
+        button->setVisible(match);
+    }
+}
+
+//Enter opens the command if only one is left
+void EventCommandDialog::on_line_search_returnPressed()
+{
+    QPushButton *found = nullptr;
+    for (QPushButton *button : this->findChildren<QPushButton*>())
+    {
+        if (button->isHidden()) continue;
+        if (found != nullptr) return; //more than one
+        found = button;
+    }
+    if (found != nullptr)
+        found->click();
 }
 
 void EventCommandDialog::on_button_show_text_clicked()

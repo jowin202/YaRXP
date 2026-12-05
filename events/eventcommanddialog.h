@@ -26,6 +26,8 @@ public:
     }
 
 private slots:
+    void on_line_search_textChanged(const QString &text);
+    void on_line_search_returnPressed();
     void on_button_show_text_clicked();
     void on_button_show_choices_clicked();
     void on_button_input_number_clicked();
