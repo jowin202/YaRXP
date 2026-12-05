@@ -4,6 +4,7 @@
 #include "RXIO2/rpgdb.h"
 #include "RXIO2/rpgeditorcontroller.h"
 #include "RXIO2/iorgssad.h"
+#include "RXIO2/rpgmapcontroller.h"
 
 #include"export/godotexporter.h"
 #include "export/aiexporter.h"
@@ -19,6 +20,8 @@
 #include <QActionGroup>
 #include <QtMath>
 #include <QApplication>
+#include <QRegularExpression>
+#include <QPointer>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -445,6 +448,10 @@ void MainWindow::on_actionSave_triggered()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    //import pending AI changes first, so they are part of the save
+    if (this->json_dialog)
+        this->json_dialog->close();
+
     if (this->maybe_save())
     {
         event->accept();
@@ -540,6 +547,93 @@ void MainWindow::on_actionOpen_Project_Folder_triggered()
     QDesktopServices::openUrl( QUrl::fromLocalFile( db.project_dir ) );
 }
 
+//the title is stored in Game.ini ([Game] Title=...), used by the player as window title
+void MainWindow::on_actionChange_Title_triggered()
+{
+    if (this->db.project_dir.isEmpty())
+    {
+        QMessageBox::information(this, "Change Game Title", "Please open a project first.");
+        return;
+    }
+
+    //find Game.ini case-insensitively (projects copied from Windows)
+    QDir dir(this->db.project_dir);
+    QString path = dir.filePath("Game.ini");
+    for (const QString &name : dir.entryList(QDir::Files))
+        if (name.compare("Game.ini", Qt::CaseInsensitive) == 0)
+            path = dir.filePath(name);
+
+    QByteArray content;
+    QFile file(path);
+    if (file.exists())
+    {
+        if (!file.open(QIODevice::ReadOnly))
+        {
+            QMessageBox::critical(this, "Change Game Title", "Could not read " + QDir::toNativeSeparators(path));
+            return;
+        }
+        content = file.readAll();
+        file.close();
+    }
+
+    //keep the line endings and all other lines as they are
+    QString newline = content.contains("\r\n") || content.isEmpty() ? "\r\n" : "\n";
+    bool is_utf8 = QString::fromUtf8(content).toUtf8() == content;
+    QString text = is_utf8 ? QString::fromUtf8(content) : QString::fromLatin1(content); //RPG Maker writes the ANSI code page
+    QStringList lines = text.split(QRegularExpression("\\r?\\n"));
+
+    //Title= in the [Game] section
+    int game_section = -1, title_line = -1;
+    bool in_game = false;
+    QString current;
+    for (int i = 0; i < lines.count(); i++)
+    {
+        QString line = lines.at(i).trimmed();
+        if (line.startsWith('['))
+        {
+            in_game = line.compare("[Game]", Qt::CaseInsensitive) == 0;
+            if (in_game && game_section < 0) game_section = i;
+        }
+        else if (in_game && title_line < 0 && line.contains('=')
+                 && line.section('=', 0, 0).trimmed().compare("Title", Qt::CaseInsensitive) == 0)
+        {
+            title_line = i;
+            current = lines.at(i).section('=', 1);
+        }
+    }
+
+    bool ok;
+    QString title = QInputDialog::getText(this, "Change Game Title", "Game title:", QLineEdit::Normal, current, &ok);
+    if (!ok || title == current) return;
+    title.remove('\r').remove('\n');
+
+    if (title_line >= 0)
+        lines[title_line] = "Title=" + title;
+    else
+    {
+        if (game_section < 0)
+        {
+            if (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
+            game_section = lines.count();
+            lines << "[Game]" << "Library=RGSS104E.dll" << "Scripts=Data\\Scripts.rxdata" << "RTP1=Standard" << "RTP2=" << "RTP3=" << "";
+        }
+        lines.insert(game_section + 1, "Title=" + title);
+    }
+
+    QString joined = lines.join(newline);
+    //keep the encoding of the file, unless the title does not fit into it
+    bool latin1 = !is_utf8 && QString::fromLatin1(joined.toLatin1()) == joined;
+    QByteArray out = latin1 ? joined.toLatin1() : joined.toUtf8();
+
+    if (!file.open(QIODevice::WriteOnly) || file.write(out) != out.size())
+    {
+        QMessageBox::critical(this, "Change Game Title", "Could not write " + QDir::toNativeSeparators(path));
+        return;
+    }
+    file.close();
+    this->ui->statusbar->showMessage("Game title changed to \"" + title + "\"", 3000);
+}
+
 void MainWindow::on_slider_scale_valueChanged(int value)
 {
     qreal scale = qPow(qreal(2), (value - 250) / qreal(50));
@@ -616,30 +710,44 @@ void MainWindow::on_actionSearch_triggered()
 void MainWindow::on_actionMap_JSON_triggered()
 {
     MapView *view = this->ui->mapView;
-    if (!view->get_mc()->current_map_is_valid())
+    int current_map = view->get_mc()->current_map_is_valid() ? view->get_mc()->get_current_map_id() : -1;
+
+    //only one instance: bring the open one to the front
+    if (this->json_dialog)
     {
-        QMessageBox::information(this, "Map JSON", "Please open a map first.");
+        this->json_dialog->refresh_maps();
+        this->json_dialog->show_map(current_map);
+        this->json_dialog->show();
+        this->json_dialog->raise();
+        this->json_dialog->activateWindow();
         return;
     }
-    int map_id = view->get_mc()->get_current_map_id();
 
-    //not modal, so the map can be looked at while the dialog watches an AI folder
-    JsonDialog *dialog = new JsonDialog(view->export_map_json(), [=](QJsonObject obj) -> QString {
-        if (view->get_mc()->get_current_map_id() != map_id)
-            return "The map has been changed in the meantime.";
-        QString error = view->import_map_json(obj);
-        if (error.isEmpty()) //tileset might have changed
-            this->ui->tilesetView->set_tileset(view->get_mc()->get_jsonvalue("@tileset_id").toInt());
-        return error;
-    }, this);
+    //not modal, so the maps can be looked at while the dialog watches the AI folders
+    JsonDialog *dialog = new JsonDialog(&this->db,
+        [=](int map_id) -> QJsonObject {
+            return view->export_map_json(map_id);
+        },
+        [=](int map_id, QJsonObject obj) -> QString {
+            QString error = view->import_map_json(map_id, obj);
+            //tileset might have changed
+            if (error.isEmpty() && view->get_mc()->current_map_is_valid() && view->get_mc()->get_current_map_id() == map_id)
+                this->ui->tilesetView->set_tileset(view->get_mc()->get_jsonvalue("@tileset_id").toInt());
+            return error;
+        },
+        [=](int map_id, QString dir) -> QString {
+            if (this->db.get_mapfile_by_id(map_id) == nullptr)
+                return QString("Map %1 does not exist.").arg(map_id);
+            //own controller, the map does not have to be open in the map view
+            RPGMapController mc;
+            mc.setDB(&this->db);
+            mc.setMap(map_id);
+            return AIExporter(&mc).export_package(dir);
+        }, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->set_package_exporter(map_id, [=](QString dir) -> QString {
-        if (view->get_mc()->get_current_map_id() != map_id)
-            return "The map has been changed in the meantime.";
-        return AIExporter(view->get_mc()).export_package(dir);
-    });
-    dialog->set_source([=]() -> QJsonObject {
-        return view->export_map_json();
-    });
+    connect(dialog, &JsonDialog::map_activated, this->ui->map_tree_widget, &MapTreeWidget::jump_to_item);
+    connect(this->ui->map_tree_widget, &MapTreeWidget::map_about_to_be_deleted, dialog, &JsonDialog::forget_map);
+    this->json_dialog = dialog;
+    dialog->show_map(current_map);
     dialog->show();
 }

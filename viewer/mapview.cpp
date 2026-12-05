@@ -477,9 +477,14 @@ void MapView::redraw()
     }
 }
 
-QJsonObject MapView::export_map_json()
+QJsonObject MapView::export_map_json(int map_id)
 {
-    if (!mc.current_map_is_valid()) return QJsonObject();
+    bool is_current = mc.current_map_is_valid() && mc.get_current_map_id() == map_id;
+    if (!is_current)
+    {
+        QJsonDocument *doc = this->db ? this->db->get_mapfile_by_id(map_id) : nullptr;
+        return doc ? doc->object() : QJsonObject();
+    }
 
     //a floating selection is not part of the map data yet
     if (this->select_rectangle != 0)
@@ -491,12 +496,20 @@ QJsonObject MapView::export_map_json()
     return mc.current_map()->object();
 }
 
-QString MapView::import_map_json(QJsonObject imported)
+QString MapView::import_map_json(int map_id, QJsonObject imported)
 {
-    if (!mc.current_map_is_valid()) return "No map is open.";
+    bool is_current = mc.current_map_is_valid() && mc.get_current_map_id() == map_id;
+    QJsonDocument *doc = this->db ? this->db->get_mapfile_by_id(map_id) : nullptr;
+    if (doc == nullptr) return QString("Map %1 does not exist.").arg(map_id);
+    if (is_current && this->select_rectangle != 0) //write a floating selection back first
+    {
+        this->select_rectangle->save_to_map();
+        this->kill_select_rectangle();
+    }
 
     //merge: keys of the import replace the ones of the map, all others are kept
-    QJsonObject map = mc.current_map()->object();
+    QJsonObject old_map = doc->object();
+    QJsonObject map = old_map;
     //keys like "_context" or "layers_format" are no RPG::Map attributes and must not end up in the map file
     for (auto it = imported.begin(); it != imported.end(); ++it)
         if (it.key().startsWith('@'))
@@ -547,11 +560,14 @@ QString MapView::import_map_json(QJsonObject imported)
     }
     map.insert("@events", fixed_events);
 
-    this->undo.push(mc.get_current_map_id(), mc.current_map()->object());
-    if (this->select_rectangle != 0)
-        this->kill_select_rectangle();
-    mc.current_map()->setObject(map);
-    mc.setMap(mc.get_current_map_id()); //reload tileset images, the tileset might have changed
-    this->redraw();
+    //maps which have never been opened have no undo stack yet -> the old state becomes its first entry
+    this->undo.push(map_id, old_map, true);
+    this->undo.push(map_id, old_map);
+    doc->setObject(map);
+    if (is_current)
+    {
+        mc.setMap(map_id); //reload tileset images, the tileset might have changed
+        this->redraw();
+    }
     return QString();
 }

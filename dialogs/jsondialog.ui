@@ -6,21 +6,32 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>900</width>
-    <height>700</height>
+    <width>700</width>
+    <height>600</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>YaRXP - Map JSON</string>
+   <string>YaRXP - AI Map Editing (JSON)</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QLabel" name="label_help">
+     <property name="text">
+      <string>Check the maps the AI should work on. Each checked map is exported into &lt;AI folder&gt;/&lt;map id&gt; (map.json, events/, map.png, tileset, README, ...). The folder is watched and every change is imported automatically (can be undone with Undo). Unchecking a map or closing this dialog imports pending changes and deletes its folder. Double click opens the map.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
    <item>
     <layout class="QHBoxLayout" name="layout_options">
      <item>
       <widget class="QCheckBox" name="check_tiles">
        <property name="toolTip">
         <string>Without tiles only the map settings and events are exported.
-On import, all keys missing in the JSON (e.g. @data) stay unchanged.</string>
+On import, all keys missing in the JSON (e.g. @data) stay unchanged.
+Applies to maps checked afterwards.</string>
        </property>
        <property name="text">
         <string>Include tiles</string>
@@ -34,7 +45,8 @@ On import, all keys missing in the JSON (e.g. @data) stay unchanged.</string>
       <widget class="QCheckBox" name="check_rows">
        <property name="toolTip">
         <string>Writes each tile layer as a list of rows (one string per row)
-instead of one long flat array. Both formats can be imported.</string>
+instead of one long flat array. Both formats can be imported.
+Applies to maps checked afterwards.</string>
        </property>
        <property name="text">
         <string>Tiles as rows (readable)</string>
@@ -47,7 +59,8 @@ instead of one long flat array. Both formats can be imported.</string>
      <item>
       <widget class="QCheckBox" name="check_compact">
        <property name="toolTip">
-        <string>No indentation (smaller, but harder to read)</string>
+        <string>No indentation in map.json (smaller, but harder to read).
+Applies to maps checked afterwards.</string>
        </property>
        <property name="text">
         <string>Compact</string>
@@ -67,24 +80,35 @@ instead of one long flat array. Both formats can be imported.</string>
        </property>
       </spacer>
      </item>
-     <item>
-      <widget class="QLabel" name="label_watch">
-       <property name="text">
-        <string/>
-       </property>
-      </widget>
-     </item>
     </layout>
    </item>
    <item>
-    <widget class="QPlainTextEdit" name="edit">
-     <property name="lineWrapMode">
-      <enum>QPlainTextEdit::NoWrap</enum>
+    <widget class="QTreeWidget" name="tree">
+     <property name="alternatingRowColors">
+      <bool>true</bool>
      </property>
+     <property name="uniformRowHeights">
+      <bool>true</bool>
+     </property>
+     <column>
+      <property name="text">
+       <string>Map</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>ID</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Status</string>
+      </property>
+     </column>
     </widget>
    </item>
    <item>
-    <widget class="QLabel" name="label_info">
+    <widget class="QLabel" name="label_summary">
      <property name="text">
       <string/>
      </property>
@@ -94,76 +118,59 @@ instead of one long flat array. Both formats can be imported.</string>
     </widget>
    </item>
    <item>
+    <layout class="QHBoxLayout" name="layout_folder">
+     <item>
+      <widget class="QLabel" name="label_folder">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="textInteractionFlags">
+        <set>Qt::TextSelectableByMouse</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_folder">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
     <layout class="QHBoxLayout" name="layout_buttons">
-     <item>
-      <widget class="QPushButton" name="button_copy">
-       <property name="text">
-        <string>Copy to Clipboard</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_paste">
-       <property name="text">
-        <string>Paste from Clipboard</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_save">
-       <property name="text">
-        <string>Save to File...</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_load">
-       <property name="text">
-        <string>Load from File...</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_reset">
-       <property name="toolTip">
-        <string>Discard changes in the text field and show the current state again</string>
-       </property>
-       <property name="text">
-        <string>Reset</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_ai_package">
-       <property name="toolTip">
-        <string>Exports the map into &lt;AI folder&gt;/&lt;map id&gt;: map.json, one file per event in events/,
-map.png with coordinate grid, passability as text, tileset with tile ids, names of
-switches/variables/items and a README for the AI.
-The folder is watched: changes are imported automatically.
-It is deleted when watching is stopped or the dialog is closed.</string>
-       </property>
-       <property name="text">
-        <string>Export for AI</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_stop_watch">
-       <property name="toolTip">
-        <string>Imports pending changes, stops watching and deletes the AI folder of this map</string>
-       </property>
-       <property name="text">
-        <string>Stop Watching</string>
-       </property>
-      </widget>
-     </item>
      <item>
       <widget class="QPushButton" name="button_ai_folder">
        <property name="toolTip">
-        <string>Choose the folder in which the AI packages are created</string>
+        <string>Choose the folder in which the AI packages are created.
+Applies to maps checked afterwards.</string>
        </property>
        <property name="text">
         <string>AI Folder...</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_open_folder">
+       <property name="text">
+        <string>Open AI Folder</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_uncheck_all">
+       <property name="toolTip">
+        <string>Imports pending changes, stops watching all maps and deletes their folders</string>
+       </property>
+       <property name="text">
+        <string>Stop All</string>
        </property>
       </widget>
      </item>
@@ -179,13 +186,6 @@ It is deleted when watching is stopped or the dialog is closed.</string>
         </size>
        </property>
       </spacer>
-     </item>
-     <item>
-      <widget class="QPushButton" name="button_import">
-       <property name="text">
-        <string>Import into Map</string>
-       </property>
-      </widget>
      </item>
      <item>
       <widget class="QPushButton" name="button_close">

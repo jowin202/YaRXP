@@ -11,11 +11,14 @@
 #include <QMessageBox>
 
 #include <QDesktopServices>
+#include <QPointer>
 
 #include "editors/dataeditor.h"
 
 
 #include "RXIO2/rpgdb.h"
+
+class JsonDialog;
 
 
 
@@ -90,6 +93,7 @@ private slots:
     void on_actionCrop_Up_triggered();
     void on_actionCrop_Down_triggered();
     void on_actionOpen_Project_Folder_triggered();
+    void on_actionChange_Title_triggered();
 
 
     void on_slider_scale_valueChanged(int value);
@@ -121,6 +125,9 @@ private:
     QActionGroup *viewgroup;
 
     RPGDB db;
+
+    //only one instance, it keeps watching AI folders while the main window is used
+    QPointer<JsonDialog> json_dialog;
 
 
 };
