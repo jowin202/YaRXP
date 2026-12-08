@@ -43,6 +43,19 @@ void SearchThread::run()
                     for (int i = 0; i < pages.count(); i++)
                     {
                         page = pages.at(i).toObject();
+
+                        //the switch or variable as condition of the page (line -1)
+                        if (mode == SWITCH || mode == VARIABLE)
+                        {
+                            QJsonObject condition = page.value("@condition").toObject();
+                            bool used = (mode == SWITCH)
+                                    ? ((condition.value("@switch1_valid").toBool() && condition.value("@switch1_id").toInt() == sw_var)
+                                       || (condition.value("@switch2_valid").toBool() && condition.value("@switch2_id").toInt() == sw_var))
+                                    : (condition.value("@variable_valid").toBool() && condition.value("@variable_id").toInt() == sw_var);
+                            if (used)
+                                result << id << event.value("@id").toInt() << i << -1;
+                        }
+
                         list = page.value("@list").toArray();
 
                         for (int j = 0; j < list.count(); j++)
@@ -50,41 +63,29 @@ void SearchThread::run()
                             cmd = list.at(j).toObject();
                             param = cmd.value("@parameters").toArray();
                             code = cmd.value("@code").toInt();
+                            bool found = false;
                             if (mode == TEXT)
                             {
                                 for (int k = 0; k < param.count(); k++)
-                                {
                                     if (param.at(k).isString() && param.at(k).toString().contains(text, case_sensitive_options))
-                                    {
-                                        //qDebug() << id << event.value("@id").toInt() << (i+1) << j;
-                                        result << id;
-                                        result << event.value("@id").toInt();
-                                        result << i;
-                                        result << j;
-                                        break; //list every command only once
-                                    }
-                                }
+                                        found = true; //list every command only once
                             }
-                            else if (mode == SWITCH &&
-                                     (code == 121 && param.count() >= 2 && param.at(0).toInt() <= sw_var && param.at(1).toInt() >= sw_var)
-                                     )//TODO
+                            else if (mode == SWITCH)
                             {
-                                //qDebug() << "switch" << id << event.value("@id").toInt() << i << j << param;
-                                result << id;
-                                result << event.value("@id").toInt();
-                                result << i;
-                                result << j;
+                                //Control Switches (range) or Conditional Branch on the switch
+                                found = (code == 121 && param.count() >= 2 && param.at(0).toInt() <= sw_var && param.at(1).toInt() >= sw_var)
+                                     || (code == 111 && param.count() >= 2 && param.at(0).toInt() == 0 && param.at(1).toInt() == sw_var);
                             }
-                            else if (mode == VARIABLE &&
-                                     (code == 122 && param.count() >= 2 && param.at(0).toInt() <= sw_var && param.at(1).toInt() >= sw_var)
-                                     )//TODO
+                            else if (mode == VARIABLE)
                             {
-                                //qDebug() << "variable" << id << event.value("@id").toInt() << i << j << param;
-                                result << id;
-                                result << event.value("@id").toInt();
-                                result << i;
-                                result << j;
+                                //Control Variables (range or operand) or Conditional Branch on the variable (or compared with it)
+                                found = (code == 122 && param.count() >= 2 && param.at(0).toInt() <= sw_var && param.at(1).toInt() >= sw_var)
+                                     || (code == 122 && param.count() >= 5 && param.at(3).toInt() == 1 && param.at(4).toInt() == sw_var)
+                                     || (code == 111 && param.count() >= 4 && param.at(0).toInt() == 1
+                                         && (param.at(1).toInt() == sw_var || (param.at(2).toInt() == 1 && param.at(3).toInt() == sw_var)));
                             }
+                            if (found)
+                                result << id << event.value("@id").toInt() << i << j;
                         }
 
                     }

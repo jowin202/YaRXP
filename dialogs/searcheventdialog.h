@@ -38,6 +38,8 @@ private:
     Ui::SearchEventDialog *ui;
     RPGDB *db;
     RPGMapInfoController *mic;
+    int last_mode = -1;  //of the last search, for the result texts
+    int last_sw_var = -1;
 
 signals:
     void select_event(int,int,int,int);

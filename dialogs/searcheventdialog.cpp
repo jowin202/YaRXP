@@ -59,6 +59,8 @@ void SearchEventDialog::on_button_ok_clicked()
             maps.insert(key.toInt(), map->object());
     }
 
+    this->last_mode = mode;
+    this->last_sw_var = sw_var;
     SearchThread *thread = new SearchThread(maps,mode,this->ui->line_text->text(),sw_var,cs);
 
 
@@ -73,43 +75,124 @@ void SearchEventDialog::on_button_cancel_clicked()
     this->close();
 }
 
+//"[0005: Door open]"
+static QString sw_var_name(RPGDB *db, bool is_switch, int id)
+{
+    QString name = is_switch ? db->get_switch_name(id) : db->get_variable_name(id);
+    return QString("[%1: %2]").arg(id, 4, 10, QChar('0')).arg(name);
+}
+
+//readable description of a found command
+static QString describe_command(RPGDB *db, const QJsonObject &command)
+{
+    int code = command.value("@code").toInt();
+    QJsonArray p = command.value("@parameters").toArray();
+    static const QStringList compare = {"==", ">=", "<=", ">", "<", "!="};
+    static const QStringList operation = {"=", "+=", "-=", "*=", "/=", "%="};
+    auto range = [&](bool is_switch) {
+        return p.at(0).toInt() == p.at(1).toInt() ? sw_var_name(db, is_switch, p.at(0).toInt())
+                                                  : QString("[%1..%2]").arg(p.at(0).toInt(), 4, 10, QChar('0')).arg(p.at(1).toInt(), 4, 10, QChar('0'));
+    };
+
+    if (code == 121)
+        return QString("Control Switches: %1 = %2").arg(range(true)).arg(p.at(2).toInt() == 0 ? "ON" : "OFF");
+    if (code == 122)
+    {
+        QString operand;
+        switch (p.at(3).toInt())
+        {
+        case 0: operand = QString::number(p.at(4).toInt()); break;
+        case 1: operand = "Variable " + sw_var_name(db, false, p.at(4).toInt()); break;
+        case 2: operand = QString("Random %1..%2").arg(p.at(4).toInt()).arg(p.at(5).toInt()); break;
+        default: operand = "..."; break;
+        }
+        return QString("Control Variables: %1 %2 %3").arg(range(false)).arg(operation.value(p.at(2).toInt(), "?")).arg(operand);
+    }
+    if (code == 111 && p.at(0).toInt() == 0)
+        return QString("Conditional Branch: Switch %1 is %2").arg(sw_var_name(db, true, p.at(1).toInt())).arg(p.at(2).toInt() == 0 ? "ON" : "OFF");
+    if (code == 111 && p.at(0).toInt() == 1)
+    {
+        QString operand = p.at(2).toInt() == 1 ? "Variable " + sw_var_name(db, false, p.at(3).toInt()) : QString::number(p.at(3).toInt());
+        return QString("Conditional Branch: Variable %1 %2 %3").arg(sw_var_name(db, false, p.at(1).toInt())).arg(compare.value(p.at(4).toInt(), "?")).arg(operand);
+    }
+    return p.at(0).toString(); //text commands
+}
+
+//readable description of the page condition containing the switch / variable
+static QString describe_condition(RPGDB *db, const QJsonObject &page, int mode, int sw_var)
+{
+    QJsonObject c = page.value("@condition").toObject();
+    QStringList parts;
+    if (mode == SearchThread::SWITCH)
+    {
+        if (c.value("@switch1_valid").toBool() && c.value("@switch1_id").toInt() == sw_var)
+            parts << "Switch " + sw_var_name(db, true, sw_var) + " is ON";
+        if (c.value("@switch2_valid").toBool() && c.value("@switch2_id").toInt() == sw_var && parts.isEmpty())
+            parts << "Switch " + sw_var_name(db, true, sw_var) + " is ON";
+    }
+    else
+        parts << QString("Variable %1 >= %2").arg(sw_var_name(db, false, sw_var)).arg(c.value("@variable_value").toInt());
+    return "Page only active if " + parts.join(", ");
+}
+
 void SearchEventDialog::update_gui(QList<int> result)
 {
-    //qDebug() << (QThread::currentThread() == QCoreApplication::instance()->thread());
     this->ui->table_result->clearContents();
     int num = (result.count()) >> 2; //4 nums by res
     this->ui->table_result->setRowCount(num);
 
-    int r = 0;
+    int r = 0, conditions = 0;
     for (int n = 0; n < num; n++)
     {
         int map_id = result.at(4*n);
         int event_id = result.at(4*n+1);
         int page_id = result.at(4*n+2);
-        int line_id = result.at(4*n+3);
+        int line_id = result.at(4*n+3); //-1: page condition
         QJsonDocument *map = db->get_mapfile_by_id(map_id);
         if (map == nullptr)
             continue; //map deleted while searching
         QJsonObject event_obj = map->object().value("@events").toObject().value(QString::number(event_id)).toObject();
-        QJsonObject command = event_obj.value("@pages").toArray().at(page_id).toObject().value("@list").toArray().at(line_id).toObject();
+        QJsonObject page = event_obj.value("@pages").toArray().at(page_id).toObject();
         QString map_cell = QString("%1 (%2)").arg(mic->get_name(map_id)).arg(map_id);
         QString event_cell = QString("Event %1 (%2), Page: %3").arg(event_obj.value("@name").toString()).arg(event_id).arg(page_id+1);
-        QString content_cell = QString("%1").arg(command.value("@parameters").toArray().at(0).toString());
+        QString where_cell, content_cell;
+        if (line_id < 0)
+        {
+            where_cell = "Page condition";
+            content_cell = describe_condition(db, page, this->last_mode, this->last_sw_var);
+            conditions++;
+        }
+        else
+        {
+            where_cell = QString("Command (line %1)").arg(line_id + 1);
+            content_cell = describe_command(db, page.value("@list").toArray().at(line_id).toObject());
+        }
 
-        this->ui->table_result->setItem(r,0, new QTableWidgetItem(QString::number(map_id)));
-        this->ui->table_result->setItem(r,1, new QTableWidgetItem(QString::number(event_id)));
-        this->ui->table_result->setItem(r,2, new QTableWidgetItem(QString::number(page_id)));
-        this->ui->table_result->setItem(r,3, new QTableWidgetItem(QString::number(line_id)));
-        this->ui->table_result->setItem(r,4, new QTableWidgetItem(map_cell));
-        this->ui->table_result->setItem(r,5, new QTableWidgetItem(event_cell));
-        this->ui->table_result->setItem(r,6, new QTableWidgetItem(content_cell));
-        this->ui->table_result->item(r,4)->setFlags(this->ui->table_result->item(r,4)->flags() & ~Qt::ItemIsEditable);
-        this->ui->table_result->item(r,5)->setFlags(this->ui->table_result->item(r,5)->flags() & ~Qt::ItemIsEditable);
-        this->ui->table_result->item(r,6)->setFlags(this->ui->table_result->item(r,6)->flags() & ~Qt::ItemIsEditable);
+        QStringList cells = {QString::number(map_id), QString::number(event_id), QString::number(page_id), QString::number(line_id),
+                             map_cell, event_cell, where_cell, content_cell};
+        for (int c = 0; c < cells.count(); c++)
+        {
+            QTableWidgetItem *item = new QTableWidgetItem(cells.at(c));
+            item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+            if (line_id < 0)
+            {
+                //page conditions stand out
+                item->setBackground(QColor(255, 236, 179));
+                item->setForeground(QColor(0, 0, 0));
+                if (c == 6)
+                {
+                    QFont font = item->font();
+                    font.setBold(true);
+                    item->setFont(font);
+                }
+            }
+            this->ui->table_result->setItem(r, c, item);
+        }
         r++;
     }
     this->ui->table_result->setRowCount(r);
     this->ui->table_result->resizeColumnsToContents();
+    this->setWindowTitle(QString("Search Event - %1 found").arg(r) + (conditions > 0 ? QString(", %1 as page condition").arg(conditions) : QString()));
 }
 
 

@@ -118,6 +118,11 @@
        </column>
        <column>
         <property name="text">
+         <string>Where</string>
+        </property>
+       </column>
+       <column>
+        <property name="text">
          <string>Content</string>
         </property>
        </column>
