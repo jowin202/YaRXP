@@ -11,6 +11,8 @@
 #include "RXIO2/rxexception.h"
 
 #include <QSaveFile>
+#include <QFileInfo>
+#include <QDateTime>
 #include <QSet>
 #include <QMenu>
 #include <QTimer>
@@ -34,17 +36,98 @@ MapEncounterDialog::MapEncounterDialog(RPGDB *db, QWidget *parent) :
     this->setAttribute(Qt::WA_DeleteOnClose);
 
     QString filepath_encounters = FileOpener(db->data_dir,"encounters.dat").get_existing_file();
+    QString pbs_path = FileOpener(FileOpener(db->project_dir, "PBS").get_existing_directory(), "encounters.txt").get_existing_file();
+    bool create_new = false;
     try
     {
         if (filepath_encounters.isEmpty())
-            throw RXException("This feature needs Data/encounters.dat of Pokemon Essentials.");
+            throw RXException("Data/encounters.dat does not exist.");
         Parser parser(&encounters_file, filepath_encounters, false, true);
+        if (!encounters_file.isObject() || !encounters_file.object().value("dict_list").isArray())
+            throw RXException("Data/encounters.dat does not contain encounters.");
     }
     catch (const RXException &e)
     {
-        QMessageBox::critical(this, "Not supported", e.message());
-        QTimer::singleShot(0, this, &QWidget::close);
-        return;
+        //missing or corrupted: offer to create it (from the PBS file if there is one)
+        QString question = e.message() + "\n\nCreate a new Data/encounters.dat?";
+        question += pbs_path.isEmpty() ? QString("\nIt will be empty.") : QString("\nIt will be filled from PBS/encounters.txt.");
+        if (!filepath_encounters.isEmpty())
+            question += "\nThe old file is kept as encounters.dat.bak.";
+        if (QMessageBox::question(this, "Map Encounters", question) != QMessageBox::Yes)
+        {
+            QTimer::singleShot(0, this, &QWidget::close);
+            return;
+        }
+        if (!filepath_encounters.isEmpty())
+        {
+            QFile::remove(filepath_encounters + ".bak");
+            QFile::rename(filepath_encounters, filepath_encounters + ".bak");
+        }
+        filepath_encounters = db->data_dir + "encounters.dat";
+        encounters_file.setObject(PBSFactory().create_empty_dict());
+        create_new = true;
+    }
+
+    //Essentials compiles the .dat from PBS/encounters.txt if the text file is newer: then the text file counts
+    if (!pbs_path.isEmpty() && (create_new || QFileInfo(pbs_path).lastModified() > QFileInfo(filepath_encounters).lastModified()))
+    {
+        QFile f(pbs_path);
+        if (f.open(QIODevice::ReadOnly))
+        {
+            PBSFactory factory;
+            QJsonArray dict_list;
+            QJsonArray current;
+            QString current_type;
+            for (QString line : QString::fromUtf8(f.readAll()).split('\n'))
+            {
+                line = line.remove(QChar(0xFEFF)).section('#', 0, 0).trimmed();
+                if (line.isEmpty()) continue;
+                if (line.startsWith('['))
+                {
+                    //[map] or [map,version]
+                    if (!current.isEmpty()) dict_list.append(current);
+                    QStringList v = line.mid(1, line.indexOf(']') - 1).split(',');
+                    current = factory.create_encounter(v.at(0).trimmed().toInt(), v.count() > 1 ? v.at(1).trimmed().toInt() : 0);
+                    current_type.clear();
+                    continue;
+                }
+                if (current.isEmpty()) continue;
+                QStringList v = line.split(',');
+                if (!v.at(0).trimmed().isEmpty() && v.at(0).trimmed().at(0).isLetter())
+                {
+                    //type with optional step chance (default of the type like Essentials)
+                    current_type = v.at(0).trimmed();
+                    int step_chance = v.count() > 1 ? v.at(1).trimmed().toInt() : qMax(0, EncounterWidget::type_info(current_type).step_chance);
+                    current = factory.encounter_add_type(current, current_type, step_chance);
+                }
+                else if (!current_type.isEmpty() && v.count() >= 3)
+                {
+                    //probability, species, level (to level)
+                    int from = v.at(2).trimmed().toInt();
+                    int to = v.count() > 3 ? v.at(3).trimmed().toInt() : from;
+                    current = factory.encounter_add_mon(current, current_type, v.at(1).trimmed(), v.at(0).trimmed().toInt(), from, to);
+                }
+            }
+            if (!current.isEmpty()) dict_list.append(current);
+            QJsonObject obj = encounters_file.object();
+            obj.insert("dict_list", dict_list);
+            encounters_file.setObject(obj);
+            if (!create_new)
+                this->setWindowTitle(this->windowTitle() + " (from PBS/encounters.txt, it is newer than the .dat)");
+        }
+    }
+    if (create_new)
+    {
+        try
+        {
+            Writer writer(&encounters_file, filepath_encounters, false, true);
+        }
+        catch (const RXException &e)
+        {
+            QMessageBox::critical(this, "Map Encounters", "Could not create the file: " + e.message());
+            QTimer::singleShot(0, this, &QWidget::close);
+            return;
+        }
     }
 
     this->load_species();

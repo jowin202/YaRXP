@@ -7,6 +7,7 @@
 #include <QGraphicsPixmapItem>
 #include <QPainter>
 #include <QKeyEvent>
+#include <QCloseEvent>
 
 #include <QTimer>
 #include <QJsonDocument>
@@ -28,6 +29,8 @@ namespace Ui {
 class MapConnectionDialog;
 }
 
+//edits the map connections of Pokemon Essentials (PBS/map_connections.txt, Data/map_connections.dat)
+//a connection is [map1, side1, position1, map2, side2, position2]: position1 on side1 of map1 touches position2 on side2 of map2
 class MapConnectionDialog : public QWidget
 {
     Q_OBJECT
@@ -36,17 +39,25 @@ public:
     explicit MapConnectionDialog(RPGDB *db, QWidget *parent = nullptr);
     ~MapConnectionDialog();
 
-    void keyPressEvent(QKeyEvent *e) {
+    void keyPressEvent(QKeyEvent *e) override {
         if(e->key() == Qt::Key_Escape)
-            this->on_button_cancel_clicked();
-        else if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter)
-            this->on_button_ok_clicked();
+            this->close();
     }
+    void closeEvent(QCloseEvent *e) override;
 
     void list_maps();
+    void mark_maps();
     void display_maps(int id, bool center = true);
+    void update_table();
 
     MapGraphicsItem *render_map(int id);
+
+    //a connection seen from the current map
+    struct Side { int index; QString dir; int neighbour; int pos_self; int pos_neighbour; };
+    QList<Side> connections_of(int map_id);
+    void set_connection(int index, int map_id, QString dir, int neighbour, int shift);
+    void shift_neighbour(int neighbour, int tiles);
+    QString write_pbs_file();
 
 
 signals:
@@ -63,11 +74,8 @@ private slots:
 
     void on_button_refresh_clicked();
 
-
-    void on_button_up_clicked();
-    void on_button_down_clicked();
-    void on_button_left_clicked();
-    void on_button_right_clicked();
+    void on_button_add_clicked();
+    void on_button_remove_clicked();
 
 private:
     Ui::MapConnectionDialog *ui;
@@ -78,6 +86,7 @@ private:
     RPGDB *db;
     QHash<int,QTreeWidgetItem*> id_map;
     int current_id = -1;
+    bool modified = false;
 };
 
 #endif // MAPCONNECTIONDIALOG_H
