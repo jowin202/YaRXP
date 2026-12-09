@@ -4,6 +4,7 @@
 #include "PBS/mapconnection/mapconnectiondialog.h"
 #include "PBS/mapencounter/mapencounterdialog.h"
 #include "PBS/trainers/trainereditor.h"
+#include "PBS/godot/godotexportdialog.h"
 
 PBSEditor::PBSEditor(RPGDB *db, QWidget *parent) :
     QWidget(parent),
@@ -42,3 +43,10 @@ void PBSEditor::on_button_trainer_editor_clicked()
     d->show();
 }
 
+
+void PBSEditor::on_button_godot_export_clicked()
+{
+    GodotExportDialog *d = new GodotExportDialog(db);
+    this->close();
+    d->show();
+}

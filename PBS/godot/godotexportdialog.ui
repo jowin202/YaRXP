@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>GodotExportDialog</class>
+ <widget class="QDialog" name="GodotExportDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>640</width>
+    <height>560</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Godot Export</string>
+  </property>
+  <layout class="QVBoxLayout" name="layout_main">
+   <item>
+    <widget class="QLabel" name="label_help">
+     <property name="text">
+      <string>Creates or updates a Godot 4.7 project: maps as TileMapLayer scenes, tilesets, events, the PBS data (Pokémon, moves, items, trainers, encounters, map connections, metadata) and a playable base (walking, map connections, doors, wild encounters). See yarxp/README.md in the exported project.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_target">
+     <item>
+      <widget class="QLabel" name="label_target">
+       <property name="text">
+        <string>Godot project folder:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="edit_target"/>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_browse">
+       <property name="text">
+        <string>Browse...</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="group_options">
+     <property name="title">
+      <string>Export</string>
+     </property>
+     <layout class="QGridLayout" name="layout_options">
+      <item row="0" column="0">
+       <widget class="QCheckBox" name="check_maps">
+        <property name="text">
+         <string>Maps, tilesets and events</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QCheckBox" name="check_pbs">
+        <property name="text">
+         <string>PBS data (Pokémon, items, trainers, ...)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QCheckBox" name="check_graphics">
+        <property name="toolTip">
+         <string>Copies Graphics/ and Fonts/ (only changed files)</string>
+        </property>
+        <property name="text">
+         <string>Copy graphics and fonts</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QCheckBox" name="check_audio">
+        <property name="toolTip">
+         <string>Copies Audio/ (only changed files). MIDI files are skipped: Godot cannot play them, convert them to OGG.</string>
+        </property>
+        <property name="text">
+         <string>Copy audio (without MIDI)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QCheckBox" name="check_scripts">
+        <property name="toolTip">
+         <string>Writes the runtime scripts into yarxp/ (overwritten on every export)</string>
+        </property>
+        <property name="text">
+         <string>Runtime scripts (yarxp/)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QCheckBox" name="check_overwrite_project">
+        <property name="toolTip">
+         <string>project.godot is only written if it does not exist. Check this to write it again (your changes in it are lost).</string>
+        </property>
+        <property name="text">
+         <string>Overwrite project.godot</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="0" colspan="2">
+       <layout class="QHBoxLayout" name="layout_screen">
+        <item>
+         <widget class="QLabel" name="label_screen">
+          <property name="text">
+           <string>Screen size (new project.godot):</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QSpinBox" name="spin_width">
+          <property name="minimum">
+           <number>160</number>
+          </property>
+          <property name="maximum">
+           <number>3840</number>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_x">
+          <property name="text">
+           <string>x</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QSpinBox" name="spin_height">
+          <property name="minimum">
+           <number>144</number>
+          </property>
+          <property name="maximum">
+           <number>2160</number>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacer_screen">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QProgressBar" name="progress"/>
+   </item>
+   <item>
+    <widget class="QPlainTextEdit" name="log">
+     <property name="readOnly">
+      <bool>true</bool>
+     </property>
+     <property name="lineWrapMode">
+      <enum>QPlainTextEdit::NoWrap</enum>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_buttons">
+     <item>
+      <widget class="QPushButton" name="button_open">
+       <property name="text">
+        <string>Open Folder</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_buttons">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_export">
+       <property name="text">
+        <string>Export</string>
+       </property>
+       <property name="default">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_close">
+       <property name="text">
+        <string>Close</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

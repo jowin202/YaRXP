@@ -85,7 +85,7 @@ Full editors for all RPG Maker XP database entries:
 
 ### Import & Export
 - **Import:** Decrypt and extract RGSSAD archives (the encrypted project format used by some RPG Maker XP distributions)
-- **Export:** Convert maps and tilesets to [Godot Engine](https://godotengine.org/) format
+- **Export:** Export the project as a playable [Godot Engine](https://godotengine.org/) 4.7 project, including the PBS data (PBS Editor → Godot Export)
 
 ---
 
@@ -307,7 +307,7 @@ YaRXP/
 │   └── ...
 │
 ├── export/                 # Export pipelines
-│   └── godotexporter.*     # Godot Engine map/tileset exporter
+│   └── aiexporter.*        # AI package (map images, context) for the JSON dialog
 │
 └── import/                 # Import pipelines
     ├── importdialog.*      # RGSSAD import workflow UI
@@ -372,12 +372,15 @@ Some distributed RPG Maker XP projects ship as a single `.rgssad` encrypted arch
 
 ### Godot Engine Export
 
-YaRXP can export maps and tilesets to [Godot Engine](https://godotengine.org/) format via **File → Export → Godot**. The exporter:
+**PBS Editor → Godot Export** creates or updates a [Godot Engine](https://godotengine.org/) 4.7 project (code in `PBS/godot/`):
 
-- Converts RPG Maker tile IDs to Godot tile indices
-- Handles autotile conversion
-- Creates Godot-compatible directory structure
-- Exports each map layer separately
+- Maps as scenes with three `TileMapLayer`s, one `TileSet` per tileset (animated autotiles, priorities y-sorted with the characters, custom data `passage`, `priority`, `terrain_tag`)
+- Events with all pages and command lists as JSON, a preview graphic in the editor
+- All PBS files as JSON (`data/pbs/`), accessible through the `PBS` autoload (species, moves, items, trainers, encounters, map connections, metadata)
+- A playable base in GDScript: walking on the grid, player graphic from `metadata.txt`, connected maps from `map_connections.txt`, doors ("Transfer Player"), wild encounters from `encounters.txt`, location signs from `map_metadata.txt`, map music
+- Graphics, fonts and audio are copied (only changed files; MIDI is skipped)
+
+Event commands are not interpreted yet; `Game.event_triggered` gives you the page to run your own interpreter. See `yarxp/README.md` in the exported project.
 
 ---
 

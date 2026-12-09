@@ -90,7 +90,6 @@ int main(int argc, char **argv)
     w.ui->splitter->setSizes({260, 1240});
     //not part of the manual
     w.ui->actionPBS_Editor->setVisible(false);
-    w.ui->actionExport_Maps_to_Godot->setVisible(false);
     //layer 3: all layers fully visible
     w.ui->actionLayer3->trigger();
     wait_ms(300);

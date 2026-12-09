@@ -10,7 +10,7 @@
     <x>0</x>
     <y>0</y>
     <width>400</width>
-    <height>366</height>
+    <height>380</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -79,6 +79,22 @@
    </property>
    <property name="text">
     <string>Trainer Editor</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="button_godot_export">
+   <property name="geometry">
+    <rect>
+     <x>50</x>
+     <y>300</y>
+     <width>171</width>
+     <height>34</height>
+    </rect>
+   </property>
+   <property name="toolTip">
+    <string>Exports maps, tilesets, events and PBS data as a Godot 4.7 project</string>
+   </property>
+   <property name="text">
+    <string>Godot Export</string>
    </property>
   </widget>
  </widget>

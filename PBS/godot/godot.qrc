@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/godot">
+        <file>template/project.godot</file>
+        <file>template/yarxp/README.md</file>
+        <file>template/yarxp/character.gd</file>
+        <file>template/yarxp/event.gd</file>
+        <file>template/yarxp/game.gd</file>
+        <file>template/yarxp/map.gd</file>
+        <file>template/yarxp/message.gd</file>
+        <file>template/yarxp/pbs.gd</file>
+        <file>template/yarxp/player.gd</file>
+        <file>template/yarxp/world.gd</file>
+        <file>template/yarxp/world.tscn</file>
+    </qresource>
+</RCC>

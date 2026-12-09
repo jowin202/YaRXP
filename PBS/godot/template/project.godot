@@ -1,0 +1,30 @@
+; Engine configuration file, written by YaRXP (PBS Editor -> Godot Export).
+; It is only written once: later exports keep your changes.
+
+config_version=5
+
+[application]
+
+config/name="%TITLE%"
+run/main_scene="res://yarxp/world.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+PBS="*res://yarxp/pbs.gd"
+Game="*res://yarxp/game.gd"
+
+[display]
+
+window/size/viewport_width=%WIDTH%
+window/size/viewport_height=%HEIGHT%
+window/size/window_width_override=%WINDOW_WIDTH%
+window/size/window_height_override=%WINDOW_HEIGHT%
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

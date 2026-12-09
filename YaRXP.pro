@@ -25,6 +25,8 @@ DEFINES += QT_DEPRECATED_WARNINGS
 # You can also select to disable deprecated APIs only up to a certain version of Qt.
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
+QMAKE_LFLAGS += -fuse-ld=lld --ld-path=/opt/homebrew/bin/ld64.lld
+
 SOURCES += \
     PBS/mapconnection/connectedmapview.cpp \
     PBS/mapconnection/mapconnectiondialog.cpp \
@@ -32,6 +34,9 @@ SOURCES += \
     PBS/mapencounter/encounterslot.cpp \
     PBS/mapencounter/encounterwidget.cpp \
     PBS/mapencounter/mapencounterdialog.cpp \
+    PBS/godot/godotexportdialog.cpp \
+    PBS/godot/godotexporter.cpp \
+    PBS/godot/pbsparser.cpp \
     PBS/pbseditor.cpp \
     PBS/pbsfactory.cpp \
     PBS/trainers/trainereditor.cpp \
@@ -149,7 +154,6 @@ SOURCES += \
     events/eventscriptserializer.cpp \
     events/commands/moveroutedialog.cpp \
     export/aiexporter.cpp \
-    export/godotexporter.cpp \
     import/eventreferencecheck.cpp \
     import/importdialog.cpp \
     import/importscreenshotdialog.cpp \
@@ -175,6 +179,9 @@ HEADERS += \
     PBS/mapencounter/encounterslot.h \
     PBS/mapencounter/encounterwidget.h \
     PBS/mapencounter/mapencounterdialog.h \
+    PBS/godot/godotexportdialog.h \
+    PBS/godot/godotexporter.h \
+    PBS/godot/pbsparser.h \
     PBS/pbseditor.h \
     PBS/pbsfactory.h \
     PBS/trainers/trainereditor.h \
@@ -292,7 +299,6 @@ HEADERS += \
     events/eventscriptserializer.h \
     events/commands/moveroutedialog.h \
     export/aiexporter.h \
-    export/godotexporter.h \
     import/eventreferencecheck.h \
     import/importdialog.h \
     import/importscreenshotdialog.h \
@@ -314,6 +320,7 @@ FORMS += \
     PBS/mapencounter/encounterslot.ui \
     PBS/mapencounter/encounterwidget.ui \
     PBS/mapencounter/mapencounterdialog.ui \
+    PBS/godot/godotexportdialog.ui \
     PBS/pbseditor.ui \
     PBS/trainers/trainereditor.ui \
     PBS/trainers/trainerpokemon.ui \
@@ -412,6 +419,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 RESOURCES += \
+    PBS/godot/godot.qrc \
     icons.qrc
 
 SUBDIRS += \

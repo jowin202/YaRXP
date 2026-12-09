@@ -55,8 +55,8 @@ Autotileset::Autotileset(QImage tileset)
 
 
         this->tileset_full = QImage(256,192, QImage::Format_ARGB32);
+        this->tileset_full.fill(Qt::transparent); //keep the transparency of the autotile
         QPainter painter(&this->tileset_full);
-        painter.fillRect(QRect(0,0,tileset_full.width(), tileset_full.height()),Qt::black);
 
         int tile_order[][4] = {
             {18,19,24,25},
@@ -135,6 +135,7 @@ QImage Autotileset::create_tile(int n1, int n2, int n3, int n4)
 {
 
     QImage tile(32,32,QImage::Format_ARGB32);
+    tile.fill(Qt::transparent); //otherwise uninitialized memory shines through transparent parts
     QPainter painter(&tile);
 
     painter.drawImage(QRect(0,0,16,16), this->subimage_list.at(n1), QRect(0,0,16,16));

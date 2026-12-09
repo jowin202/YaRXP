@@ -6,7 +6,6 @@
 #include "RXIO2/iorgssad.h"
 #include "RXIO2/rpgmapcontroller.h"
 
-#include"export/godotexporter.h"
 #include "export/aiexporter.h"
 
 #include "PBS/pbseditor.h"
@@ -684,12 +683,6 @@ void MainWindow::on_actionSave_Map_Pic_triggered()
 }
 
 
-void MainWindow::on_actionExport_Maps_to_Godot_triggered()
-{
-    QString path = QFileDialog::getExistingDirectory(this, "Export to Directory", QDir::homePath());
-    if (path != "")
-        GodotExporter(&this->db, path);
-}
 
 
 void MainWindow::on_actionSearch_triggered()
