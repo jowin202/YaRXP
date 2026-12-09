@@ -164,6 +164,15 @@ void RPGDB::save_project()
         write(it.value(), data_file_path(this->data_dir, map_file_name(it.key())));
 }
 
+bool RPGDB::save_scripts(QJsonArray scripts)
+{
+    if (this->project_dir.isEmpty())
+        return false;
+    this->script_file = QJsonDocument(scripts);
+    Writer writer(&script_file, data_file_path(this->data_dir, "Scripts.rxdata"), true); //base64
+    return true;
+}
+
 void RPGDB::close_project()
 {
     qDeleteAll(this->map_files);

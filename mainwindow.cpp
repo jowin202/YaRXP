@@ -450,6 +450,12 @@ void MainWindow::closeEvent(QCloseEvent *event)
     //import pending AI changes first, so they are part of the save
     if (this->json_dialog)
         this->json_dialog->close();
+    //the PBS editor asks about its own unsaved changes
+    if (this->pbs_editor && !this->pbs_editor->close())
+    {
+        event->ignore();
+        return;
+    }
 
     if (this->maybe_save())
     {
@@ -660,8 +666,15 @@ void MainWindow::on_actionUndo_triggered()
 
 void MainWindow::on_actionPBS_Editor_triggered()
 {
-    PBSEditor *d = new PBSEditor(&this->db);
-    d->show();
+    if (this->pbs_editor)
+    {
+        this->pbs_editor->show();
+        this->pbs_editor->raise();
+        this->pbs_editor->activateWindow();
+        return;
+    }
+    this->pbs_editor = new PBSEditor(&this->db);
+    this->pbs_editor->show();
 }
 
 

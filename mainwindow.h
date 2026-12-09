@@ -19,6 +19,7 @@
 #include "RXIO2/rpgdb.h"
 
 class JsonDialog;
+class PBSEditor;
 
 
 
@@ -127,6 +128,7 @@ private:
 
     //only one instance, it keeps watching AI folders while the main window is used
     QPointer<JsonDialog> json_dialog;
+    QPointer<PBSEditor> pbs_editor;
 
 
 };

@@ -2,101 +2,242 @@
 <ui version="4.0">
  <class>PBSEditor</class>
  <widget class="QWidget" name="PBSEditor">
-  <property name="windowModality">
-   <enum>Qt::ApplicationModal</enum>
-  </property>
   <property name="geometry">
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>400</width>
-    <height>380</height>
+    <width>1200</width>
+    <height>800</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>PBS Editor</string>
   </property>
-  <widget class="QPushButton" name="button_mapConnection">
-   <property name="geometry">
-    <rect>
-     <x>50</x>
-     <y>50</y>
-     <width>171</width>
-     <height>34</height>
-    </rect>
-   </property>
-   <property name="text">
-    <string>Map Connection Editor</string>
-   </property>
-  </widget>
-  <widget class="QPushButton" name="pushButton_2">
-   <property name="geometry">
-    <rect>
-     <x>50</x>
-     <y>150</y>
-     <width>171</width>
-     <height>34</height>
-    </rect>
-   </property>
-   <property name="text">
-    <string>Pokemon Editor</string>
-   </property>
-  </widget>
-  <widget class="QPushButton" name="pushButton_3">
-   <property name="geometry">
-    <rect>
-     <x>50</x>
-     <y>200</y>
-     <width>171</width>
-     <height>34</height>
-    </rect>
-   </property>
-   <property name="text">
-    <string>Item Editor</string>
-   </property>
-  </widget>
-  <widget class="QPushButton" name="button_mapencounter">
-   <property name="geometry">
-    <rect>
-     <x>50</x>
-     <y>100</y>
-     <width>171</width>
-     <height>34</height>
-    </rect>
-   </property>
-   <property name="text">
-    <string>Map Encounter Editor</string>
-   </property>
-  </widget>
-  <widget class="QPushButton" name="button_trainer_editor">
-   <property name="geometry">
-    <rect>
-     <x>50</x>
-     <y>250</y>
-     <width>171</width>
-     <height>34</height>
-    </rect>
-   </property>
-   <property name="text">
-    <string>Trainer Editor</string>
-   </property>
-  </widget>
-  <widget class="QPushButton" name="button_godot_export">
-   <property name="geometry">
-    <rect>
-     <x>50</x>
-     <y>300</y>
-     <width>171</width>
-     <height>34</height>
-    </rect>
-   </property>
-   <property name="toolTip">
-    <string>Exports maps, tilesets, events and PBS data as a Godot 4.7 project</string>
-   </property>
-   <property name="text">
-    <string>Godot Export</string>
-   </property>
-  </widget>
+  <layout class="QVBoxLayout" name="layout_main">
+   <item>
+    <layout class="QHBoxLayout" name="layout_top">
+     <item>
+      <widget class="QPushButton" name="button_save">
+       <property name="toolTip">
+        <string>Save the current file (Ctrl+S)</string>
+       </property>
+       <property name="text">
+        <string>Save</string>
+       </property>
+       <property name="shortcut">
+        <string>Ctrl+S</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_save_all">
+       <property name="toolTip">
+        <string>Save all changed files (Ctrl+Shift+S)</string>
+       </property>
+       <property name="text">
+        <string>Save all</string>
+       </property>
+       <property name="shortcut">
+        <string>Ctrl+Shift+S</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_reload">
+       <property name="toolTip">
+        <string>Discard the changes of the current file and read it again</string>
+       </property>
+       <property name="text">
+        <string>Reload</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_top">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QLabel" name="label_status">
+       <property name="styleSheet">
+        <string>color: gray;</string>
+       </property>
+       <property name="text">
+        <string/>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QSplitter" name="splitter">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <widget class="QTreeWidget" name="tree">
+      <property name="headerHidden">
+       <bool>true</bool>
+      </property>
+      <column>
+       <property name="text">
+        <string>File</string>
+       </property>
+      </column>
+     </widget>
+     <widget class="QStackedWidget" name="stack">
+      <widget class="QWidget" name="page_tools">
+       <layout class="QVBoxLayout" name="layout_tools">
+        <item>
+         <widget class="QLabel" name="label_tools">
+          <property name="text">
+           <string>&lt;b&gt;Tools&lt;/b&gt;</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_mapencounter">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>32</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Encounters</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_mapencounter">
+          <property name="styleSheet">
+           <string>color: gray;</string>
+          </property>
+          <property name="text">
+           <string>Wild encounters per map with a graphical editor (PBS/encounters.txt).</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_mapConnection">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>32</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Map connections</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_mapConnection">
+          <property name="styleSheet">
+           <string>color: gray;</string>
+          </property>
+          <property name="text">
+           <string>Connects maps at their edges on a world view (PBS/map_connections.txt).</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_trainer_editor">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>32</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Trainer editor (.dat)</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_trainer_editor">
+          <property name="styleSheet">
+           <string>color: gray;</string>
+          </property>
+          <property name="text">
+           <string>The older trainer editor working on the compiled Data files.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_godot_export">
+          <property name="minimumSize">
+           <size>
+            <width>0</width>
+            <height>32</height>
+           </size>
+          </property>
+          <property name="text">
+           <string>Godot export</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_godot_export">
+          <property name="styleSheet">
+           <string>color: gray;</string>
+          </property>
+          <property name="text">
+           <string>Exports maps, tilesets, PBS data and a playable base project for Godot 4.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_hint">
+          <property name="text">
+           <string>Essentials compiles the PBS files again when they are newer than the files in Data/ (when starting the game in debug mode). Before the first save of a session, the original files are copied to PBS/yarxp_backup/.</string>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+          <property name="margin">
+           <number>8</number>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacer_tools">
+          <property name="orientation">
+           <enum>Qt::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </widget>
+   </item>
+  </layout>
  </widget>
  <resources/>
  <connections/>

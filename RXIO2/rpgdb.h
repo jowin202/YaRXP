@@ -150,6 +150,9 @@ public:
     int get_object_count(int type) { return files[type]->array().count(); } //including the empty entry 0
     QJsonObject get_system() { return system_file.object(); }
     QJsonArray get_actors() { return actor_file.array(); } //read only (Godot export)
+    QJsonArray get_scripts() { return script_file.array(); }
+    //replaces the scripts and writes Scripts.rxdata only (PBS Editor: Settings)
+    bool save_scripts(QJsonArray scripts);
     int get_object_price(int type, int id);
 
 private:

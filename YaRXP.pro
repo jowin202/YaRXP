@@ -37,6 +37,11 @@ SOURCES += \
     PBS/godot/godotexportdialog.cpp \
     PBS/godot/godotexporter.cpp \
     PBS/godot/pbsparser.cpp \
+    PBS/editor/pbsdocument.cpp \
+    PBS/editor/pbsfileeditor.cpp \
+    PBS/editor/pbsschema.cpp \
+    PBS/editor/pbswidgets.cpp \
+    PBS/editor/settingseditor.cpp \
     PBS/pbseditor.cpp \
     PBS/pbsfactory.cpp \
     PBS/trainers/trainereditor.cpp \
@@ -182,6 +187,11 @@ HEADERS += \
     PBS/godot/godotexportdialog.h \
     PBS/godot/godotexporter.h \
     PBS/godot/pbsparser.h \
+    PBS/editor/pbsdocument.h \
+    PBS/editor/pbsfileeditor.h \
+    PBS/editor/pbsschema.h \
+    PBS/editor/pbswidgets.h \
+    PBS/editor/settingseditor.h \
     PBS/pbseditor.h \
     PBS/pbsfactory.h \
     PBS/trainers/trainereditor.h \
