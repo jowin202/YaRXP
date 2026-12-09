@@ -16,6 +16,7 @@ class QStringListModel;
 class QTableWidget;
 class RPGDB;
 class PBSDocument;
+class PBSImages;
 
 /*
  * PBSProject – the PBS folder of the open project: loads the documents on demand and
@@ -41,6 +42,8 @@ public:
     void ids_changed(QString base);
 
     QString map_name(int map_id) const;
+    //graphics of the entries (sprites, icons)
+    PBSImages *images() const { return this->image_cache; }
 
 signals:
     void document_modified(QString base);
@@ -52,6 +55,7 @@ private:
     QString dir;
     QHash<QString, PBSDocument*> documents;
     QHash<QString, QStringListModel*> models;
+    PBSImages *image_cache;
 };
 
 //one value: spin box, check list, selection box or text, depending on the type letter

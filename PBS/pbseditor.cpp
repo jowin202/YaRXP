@@ -20,7 +20,7 @@
 #include <QStackedWidget>
 #include <QTreeWidget>
 
-enum ItemKind { KIND_GROUP, KIND_FILE, KIND_SETTINGS, KIND_TOOLS };
+enum ItemKind { KIND_GROUP, KIND_FILE, KIND_SETTINGS, KIND_TOOL };
 
 PBSEditor::PBSEditor(RPGDB *db, QWidget *parent) : QWidget(parent), ui(new Ui::PBSEditor), db(db)
 {
@@ -35,6 +35,7 @@ PBSEditor::PBSEditor(RPGDB *db, QWidget *parent) : QWidget(parent), ui(new Ui::P
     connect(ui->button_save_all, &QPushButton::clicked, this, &PBSEditor::save_all);
     connect(ui->button_reload, &QPushButton::clicked, this, &PBSEditor::reload_current);
     connect(ui->tree, &QTreeWidget::currentItemChanged, this, &PBSEditor::item_changed);
+    connect(ui->tree, &QTreeWidget::itemClicked, this, &PBSEditor::item_clicked);
 
     this->build_tree();
     if (!QDir(this->project->pbs_dir()).exists())
@@ -78,9 +79,17 @@ void PBSEditor::build_tree()
     QTreeWidgetItem *settings = new QTreeWidgetItem(group("Game"), {"Settings (Scripts)"});
     settings->setData(0, Qt::UserRole, KIND_SETTINGS);
     settings->setToolTip(0, "Constants of module Settings: game version, max level, shiny chance, bag pockets, ...");
-    QTreeWidgetItem *tools = new QTreeWidgetItem(group("Game"), {"Tools"});
-    tools->setData(0, Qt::UserRole, KIND_TOOLS);
-    tools->setToolTip(0, "Encounters, map connections, Godot export, ...");
+    const QList<QPair<QString,QString>> tools = {
+        {"Map Connections", "Connects maps at their edges on a world view (PBS/map_connections.txt). Opens a window."},
+        {"Encounters", "Wild encounters per map with a graphical editor (PBS/encounters.txt). Opens a window."},
+        {"Trainer Editor (.dat)", "The older trainer editor working on the compiled Data files. Opens a window."},
+        {"Godot Export", "Exports maps, tilesets, PBS data and a playable base project for Godot 4. Opens a window."}};
+    for (const auto &tool : tools)
+    {
+        QTreeWidgetItem *item = new QTreeWidgetItem(group("Tools"), {tool.first});
+        item->setData(0, Qt::UserRole, KIND_TOOL);
+        item->setToolTip(0, tool.second);
+    }
 
     for (const PBSFileSchema &schema : PBSSchema::files())
         this->add_file(group(schema.group), schema);
@@ -124,7 +133,7 @@ void PBSEditor::build_tree()
     QString last = settings_store.value("pbs_editor_last").toString();
     QTreeWidgetItem *select = settings;
     for (QTreeWidgetItemIterator it(ui->tree); *it; ++it)
-        if ((*it)->text(0) == last && (*it)->data(0, Qt::UserRole).toInt() != KIND_GROUP) select = *it;
+        if ((*it)->text(0) == last && ((*it)->data(0, Qt::UserRole).toInt() == KIND_FILE || (*it)->data(0, Qt::UserRole).toInt() == KIND_SETTINGS)) select = *it;
     ui->tree->setCurrentItem(select);
 }
 
@@ -145,10 +154,8 @@ QWidget *PBSEditor::page(QTreeWidgetItem *item)
         connect(e, &SettingsEditor::modified_changed, this, [this, e](bool m) { this->update_modified(e, m); });
         w = e;
     }
-    else if (kind == KIND_TOOLS)
-        w = ui->page_tools;
     if (w == nullptr) return nullptr;
-    if (w != ui->page_tools) ui->stack->addWidget(w);
+    ui->stack->addWidget(w);
     this->pages.insert(item, w);
     this->page_items.insert(w, item);
     return w;
@@ -165,43 +172,39 @@ bool PBSEditor::check_saved()
     return true;
 }
 
-void PBSEditor::open_tool(QWidget *tool)
+void PBSEditor::open_tool(QString name)
 {
+    if (!this->check_saved()) return;
+    QWidget *tool = nullptr;
+    if (name == "Map Connections") tool = new MapConnectionDialog(this->db);
+    else if (name == "Encounters") tool = new MapEncounterDialog(this->db);
+    else if (name == "Trainer Editor (.dat)") tool = new TrainerEditor(this->db);
+    else if (name == "Godot Export") tool = new GodotExportDialog(this->db);
+    if (tool == nullptr) return;
     tool->setAttribute(Qt::WA_DeleteOnClose);
     tool->show();
 }
 
-void PBSEditor::on_button_mapencounter_clicked()
+void PBSEditor::item_clicked(QTreeWidgetItem *item)
 {
-    if (this->check_saved()) this->open_tool(new MapEncounterDialog(this->db));
-}
-
-void PBSEditor::on_button_mapConnection_clicked()
-{
-    if (this->check_saved()) this->open_tool(new MapConnectionDialog(this->db));
-}
-
-void PBSEditor::on_button_trainer_editor_clicked()
-{
-    if (this->check_saved()) this->open_tool(new TrainerEditor(this->db));
-}
-
-void PBSEditor::on_button_godot_export_clicked()
-{
-    if (this->check_saved()) this->open_tool(new GodotExportDialog(this->db));
+    if (item == nullptr || item->data(0, Qt::UserRole).toInt() != KIND_TOOL) return;
+    this->open_tool(item->text(0));
+    //keep the editor page selected
+    ui->tree->blockSignals(true);
+    ui->tree->setCurrentItem(this->last_page_item);
+    ui->tree->blockSignals(false);
 }
 
 void PBSEditor::item_changed(QTreeWidgetItem *current)
 {
     if (current == nullptr) return;
-    if (current->data(0, Qt::UserRole).toInt() == KIND_GROUP) return;
+    int kind = current->data(0, Qt::UserRole).toInt();
+    if (kind != KIND_FILE && kind != KIND_SETTINGS) return;
     QWidget *w = this->page(current);
     if (w == nullptr) return;
+    this->last_page_item = current;
     ui->stack->setCurrentWidget(w);
     QSettings().setValue("pbs_editor_last", current->text(0));
-    bool editable = current->data(0, Qt::UserRole).toInt() != KIND_TOOLS;
-    ui->button_save->setEnabled(editable);
-    ui->button_reload->setEnabled(editable);
 }
 
 bool PBSEditor::is_modified(QWidget *page) const

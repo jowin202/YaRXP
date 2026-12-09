@@ -1,4 +1,5 @@
 #include "pbswidgets.h"
+#include "pbsimages.h"
 #include "pbsdocument.h"
 
 #include "RXIO2/rpgdb.h"
@@ -32,11 +33,13 @@ PBSProject::PBSProject(RPGDB *db, QObject *parent) : QObject(parent), db(db)
     this->dir = FileOpener(db->project_dir, "PBS").get_existing_directory();
     if (this->dir.isEmpty() && !db->project_dir.isEmpty())
         this->dir = QDir(db->project_dir).filePath("PBS");
+    this->image_cache = new PBSImages(db->graphics_dir);
 }
 
 PBSProject::~PBSProject()
 {
     qDeleteAll(this->documents);
+    delete this->image_cache;
 }
 
 PBSDocument *PBSProject::document(const PBSFileSchema &schema, QString *error)

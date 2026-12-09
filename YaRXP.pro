@@ -39,6 +39,7 @@ SOURCES += \
     PBS/godot/pbsparser.cpp \
     PBS/editor/pbsdocument.cpp \
     PBS/editor/pbsfileeditor.cpp \
+    PBS/editor/pbsimages.cpp \
     PBS/editor/pbsschema.cpp \
     PBS/editor/pbswidgets.cpp \
     PBS/editor/settingseditor.cpp \
@@ -189,6 +190,7 @@ HEADERS += \
     PBS/godot/pbsparser.h \
     PBS/editor/pbsdocument.h \
     PBS/editor/pbsfileeditor.h \
+    PBS/editor/pbsimages.h \
     PBS/editor/pbsschema.h \
     PBS/editor/pbswidgets.h \
     PBS/editor/settingseditor.h \

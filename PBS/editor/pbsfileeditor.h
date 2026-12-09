@@ -15,6 +15,7 @@ class QPushButton;
 class QScrollArea;
 class QTableWidget;
 class QVBoxLayout;
+class QHBoxLayout;
 class PBSDocument;
 class PBSFieldWidget;
 class PBSProject;
@@ -55,6 +56,7 @@ private:
     void field_changed(PBSFieldWidget *w);
     void id_changed(QString id);
     void mark_modified();
+    void update_preview(int index);
     int current_index() const;
     bool ask_id(QString title, QString *id);
 
@@ -79,6 +81,8 @@ private:
     QWidget *form = nullptr;
     QList<PBSFieldWidget*> field_widgets;
     PBSFieldWidget *id_widget = nullptr;
+    QWidget *preview = nullptr;
+    QHBoxLayout *preview_layout = nullptr;
     QString form_id; //ID the form was built for (metadata: [0] and players differ)
 
     QListWidget *team_list = nullptr;

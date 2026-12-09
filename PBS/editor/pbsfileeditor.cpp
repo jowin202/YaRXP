@@ -1,6 +1,7 @@
 #include "pbsfileeditor.h"
 #include "pbsdocument.h"
 #include "pbswidgets.h"
+#include "pbsimages.h"
 
 #include <QFormLayout>
 #include <QGroupBox>
@@ -89,6 +90,7 @@ PBSFileEditor::PBSFileEditor(PBSProject *project, PBSFileSchema schema, QWidget 
     this->edit_filter->setClearButtonEnabled(true);
     left_layout->addWidget(this->edit_filter);
     this->list = new QListWidget(left);
+    this->list->setIconSize(QSize(32, 32));
     left_layout->addWidget(this->list, 1);
     QHBoxLayout *buttons = new QHBoxLayout();
     this->button_new = new QPushButton("New", left);
@@ -207,6 +209,7 @@ void PBSFileEditor::build_list()
     {
         QListWidgetItem *item = new QListWidgetItem(this->item_text(i), this->list);
         item->setData(Qt::UserRole, i);
+        item->setIcon(this->project->images()->list_icon(this->schema.base, this->doc->sections.at(i)));
     }
     this->updating = false;
     this->filter_changed(this->edit_filter->text());
@@ -216,7 +219,10 @@ void PBSFileEditor::update_item(int index)
 {
     for (int row = 0; row < this->list->count(); row++)
         if (this->list->item(row)->data(Qt::UserRole).toInt() == index)
+        {
             this->list->item(row)->setText(this->item_text(index));
+            this->list->item(row)->setIcon(this->project->images()->list_icon(this->schema.base, this->doc->sections.at(index)));
+        }
 }
 
 void PBSFileEditor::filter_changed(QString text)
@@ -322,6 +328,8 @@ void PBSFileEditor::clear_form()
     this->pokemon_form = nullptr;
     this->pokemon_layout = nullptr;
     this->section_lines = nullptr;
+    this->preview = nullptr;
+    this->preview_layout = nullptr;
     QWidget *old = this->scroll->takeWidget();
     if (old) old->deleteLater();
     this->form = nullptr;
@@ -351,6 +359,10 @@ void PBSFileEditor::build_form(int index)
 
     this->form = new QWidget();
     QVBoxLayout *outer = new QVBoxLayout(this->form);
+    this->preview = new QWidget(this->form);
+    this->preview_layout = new QHBoxLayout(this->preview);
+    this->preview_layout->setContentsMargins(0, 0, 0, 8);
+    outer->addWidget(this->preview);
     QFormLayout *layout = new QFormLayout();
     layout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     outer->addLayout(layout);
@@ -417,6 +429,44 @@ void PBSFileEditor::build_form(int index)
 
     outer->addStretch(1);
     this->scroll->setWidget(this->form);
+    this->update_preview(index);
+}
+
+void PBSFileEditor::update_preview(int index)
+{
+    if (this->preview_layout == nullptr) return;
+    QLayoutItem *old;
+    while ((old = this->preview_layout->takeAt(0)) != nullptr)
+    {
+        if (old->widget()) old->widget()->deleteLater();
+        delete old;
+    }
+    QList<QPair<QString, QPixmap>> images;
+    if (index >= 0 && index < this->doc->sections.count())
+        images = this->project->images()->for_section(this->schema.base, this->doc->sections.at(index));
+    this->preview->setVisible(!images.isEmpty());
+    for (const auto &image : images)
+    {
+        QPixmap p = image.second;
+        //small pixel art (items, charsets, type icons) is shown twice as large, big sprites at most 112 px
+        if (p.height() <= 64 && p.width() <= 128) p = p.scaled(p.size() * 2, Qt::KeepAspectRatio, Qt::FastTransformation);
+        else if (p.height() > 112) p = p.scaledToHeight(112, Qt::FastTransformation);
+        QWidget *box = new QWidget(this->preview);
+        QVBoxLayout *l = new QVBoxLayout(box);
+        l->setContentsMargins(0, 0, 8, 0);
+        l->setSpacing(2);
+        QLabel *picture = new QLabel(box);
+        picture->setPixmap(p);
+        picture->setAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+        picture->setStyleSheet("background: rgba(128,128,128,40); border-radius: 4px; padding: 4px;");
+        QLabel *caption = new QLabel(image.first, box);
+        caption->setAlignment(Qt::AlignHCenter);
+        caption->setStyleSheet("color: gray; font-size: 11px;");
+        l->addWidget(picture, 1);
+        l->addWidget(caption);
+        this->preview_layout->addWidget(box, 0, Qt::AlignBottom);
+    }
+    this->preview_layout->addStretch(1);
 }
 
 void PBSFileEditor::field_changed(PBSFieldWidget *w)
@@ -425,8 +475,11 @@ void PBSFileEditor::field_changed(PBSFieldWidget *w)
     if (index < 0) return;
     this->doc->sections[index].set_values(w->field().key, w->values());
     this->mark_modified();
-    if (w->field().key == "Name" || w->field().key == "Type" || w->field().key == "TrainerType")
+    QString key = w->field().key;
+    if (key == "Name" || key == "Type" || key == "TrainerType")
         this->update_item(index);
+    if (key == "Type" || key == "TrainerType" || key == "IconPosition" || key.endsWith("Charset"))
+        this->update_preview(index);
 }
 
 void PBSFileEditor::id_changed(QString id)
@@ -445,6 +498,7 @@ void PBSFileEditor::id_changed(QString id)
     this->mark_modified();
     this->project->ids_changed(this->schema.base);
     this->update_item(index);
+    this->update_preview(index);
     if (rebuild) //metadata: global <-> player fields
         QTimer::singleShot(0, this, [this, index]() { this->build_form(index); });
 }
@@ -459,6 +513,7 @@ void PBSFileEditor::build_team(QVBoxLayout *layout)
     QHBoxLayout *h = new QHBoxLayout(group);
     QVBoxLayout *left = new QVBoxLayout();
     this->team_list = new QListWidget(group);
+    this->team_list->setIconSize(QSize(32, 32));
     this->team_list->setMaximumWidth(220);
     left->addWidget(this->team_list, 1);
     QHBoxLayout *buttons = new QHBoxLayout();
@@ -519,7 +574,10 @@ void PBSFileEditor::update_team_list()
     for (const PBSPokemon &p : this->doc->sections.at(index).pokemon)
     {
         QStringList v = PBSDocument::split_csv(p.value);
-        this->team_list->addItem(QString("%1  Lv. %2").arg(v.value(0), v.value(1)));
+        QString form;
+        for (const PBSKeyValue &kv : p.fields) if (kv.first == "Form") form = kv.second.trimmed();
+        QListWidgetItem *item = new QListWidgetItem(QString("%1  Lv. %2").arg(v.value(0), v.value(1)), this->team_list);
+        item->setIcon(QIcon(this->project->images()->pokemon_icon(v.value(0).trimmed(), form)));
     }
     this->team_list->blockSignals(false);
     if (row >= 0 && row < this->team_list->count()) this->team_list->setCurrentRow(row);
@@ -548,7 +606,11 @@ void PBSFileEditor::show_pokemon(int row)
         this->doc->sections[index].pokemon[row].value = main->values().value(0);
         this->mark_modified();
         QStringList v = PBSDocument::split_csv(main->values().value(0));
-        if (this->team_list->item(row)) this->team_list->item(row)->setText(QString("%1  Lv. %2").arg(v.value(0), v.value(1)));
+        if (this->team_list->item(row))
+        {
+            this->team_list->item(row)->setText(QString("%1  Lv. %2").arg(v.value(0), v.value(1)));
+            this->team_list->item(row)->setIcon(QIcon(this->project->images()->pokemon_icon(v.value(0).trimmed())));
+        }
     });
     form->addRow("<b>Pokémon</b>", main);
 

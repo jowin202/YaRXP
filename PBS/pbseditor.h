@@ -37,10 +37,7 @@ private slots:
     void save_current();
     void save_all();
     void reload_current();
-    void on_button_mapencounter_clicked();
-    void on_button_mapConnection_clicked();
-    void on_button_trainer_editor_clicked();
-    void on_button_godot_export_clicked();
+    void item_clicked(QTreeWidgetItem *item);
 
 private:
     void build_tree();
@@ -49,7 +46,7 @@ private:
     void update_modified(QWidget *page, bool modified);
     bool is_modified(QWidget *page) const;
     bool check_saved();
-    void open_tool(QWidget *tool);
+    void open_tool(QString name);
 
     Ui::PBSEditor *ui;
     RPGDB *db;
@@ -57,6 +54,7 @@ private:
     QHash<QTreeWidgetItem*, QWidget*> pages;
     QHash<QWidget*, QTreeWidgetItem*> page_items;
     QHash<QTreeWidgetItem*, PBSFileSchema> schemas;
+    QTreeWidgetItem *last_page_item = nullptr; //tools open a window, the page stays
 };
 
 #endif // PBSEDITOR_H
