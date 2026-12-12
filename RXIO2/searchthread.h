@@ -7,6 +7,7 @@
 #include <QCoreApplication>
 #include <QMap>
 #include <QJsonObject>
+#include <QJsonArray>
 
 class SearchThread : public QThread
 {
@@ -18,6 +19,9 @@ public:
 
     enum SearchMode { TEXT, SWITCH, VARIABLE, COMMAND };
     void run();
+
+    static bool uses_switch(int code, const QJsonArray &p, int id);
+    static bool uses_variable(int code, const QJsonArray &p, int id);
 
     QMap<int,QJsonObject> maps;
     int mode;

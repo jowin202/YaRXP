@@ -12,6 +12,68 @@ SearchThread::SearchThread(QMap<int,QJsonObject> maps, int mode, QString text, i
     this->case_sensitive_options = cs;
 }
 
+//true if the command reads or writes the switch
+bool SearchThread::uses_switch(int code, const QJsonArray &p, int id)
+{
+    auto at = [&](int i) { return p.at(i).toInt(); };
+    switch (code)
+    {
+    case 121: //Control Switches (range)
+        return p.count() >= 2 && at(0) <= id && at(1) >= id;
+    case 111: //Conditional Branch: Switch
+        return p.count() >= 2 && at(0) == 0 && at(1) == id;
+    case 209: //Set Move Route: Switch ON / Switch OFF
+    {
+        const QJsonArray list = p.at(1).toObject().value("@list").toArray();
+        for (const QJsonValue &v : list)
+        {
+            QJsonObject mc = v.toObject();
+            int mcode = mc.value("@code").toInt();
+            if ((mcode == 27 || mcode == 28) && mc.value("@parameters").toArray().at(0).toInt() == id)
+                return true;
+        }
+        return false;
+    }
+    }
+    return false;
+}
+
+//true if the command reads or writes the variable
+bool SearchThread::uses_variable(int code, const QJsonArray &p, int id)
+{
+    auto at = [&](int i) { return p.at(i).toInt(); };
+    if (p.isEmpty())
+        return false;
+    switch (code)
+    {
+    case 103: //Input Number
+    case 105: //Button Input Processing
+        return at(0) == id;
+    case 111: //Conditional Branch: Variable (or compared with variable)
+        return p.count() >= 4 && at(0) == 1 && (at(1) == id || (at(2) == 1 && at(3) == id));
+    case 122: //Control Variables: target range or variable operand
+        return (p.count() >= 2 && at(0) <= id && at(1) >= id)
+            || (p.count() >= 5 && at(3) == 1 && at(4) == id);
+    case 125: //Change Gold: [op, operand type, operand]
+        return p.count() >= 3 && at(1) == 1 && at(2) == id;
+    case 126: case 127: case 128: //Change Items/Weapons/Armor: [id, op, operand type, operand]
+    case 311: case 312: case 315: case 316: //Change HP/SP/EXP/Level: [actor, op, operand type, operand]
+    case 331: case 332: //Change Enemy HP/SP
+        return p.count() >= 4 && at(2) == 1 && at(3) == id;
+    case 338: //Deal Damage: [kind, index, operand type, operand]
+        return p.count() >= 4 && at(2) == 1 && at(3) == id;
+    case 317: //Change Parameters: [actor, param, op, operand type, operand]
+        return p.count() >= 5 && at(3) == 1 && at(4) == id;
+    case 201: //Transfer Player by variables: [type, map, x, y, ...]
+        return p.count() >= 4 && at(0) == 1 && (at(1) == id || at(2) == id || at(3) == id);
+    case 202: //Set Event Location by variables: [event, type, x, y, ...]
+        return p.count() >= 4 && at(1) == 1 && (at(2) == id || at(3) == id);
+    case 231: case 232: //Show/Move Picture by variables: [num, ., origin, type, x, y, ...]
+        return p.count() >= 6 && at(3) == 1 && (at(4) == id || at(5) == id);
+    }
+    return false;
+}
+
 void SearchThread::run()
 {
     QJsonObject map;
@@ -71,19 +133,9 @@ void SearchThread::run()
                                         found = true; //list every command only once
                             }
                             else if (mode == SWITCH)
-                            {
-                                //Control Switches (range) or Conditional Branch on the switch
-                                found = (code == 121 && param.count() >= 2 && param.at(0).toInt() <= sw_var && param.at(1).toInt() >= sw_var)
-                                     || (code == 111 && param.count() >= 2 && param.at(0).toInt() == 0 && param.at(1).toInt() == sw_var);
-                            }
+                                found = uses_switch(code, param, sw_var);
                             else if (mode == VARIABLE)
-                            {
-                                //Control Variables (range or operand) or Conditional Branch on the variable (or compared with it)
-                                found = (code == 122 && param.count() >= 2 && param.at(0).toInt() <= sw_var && param.at(1).toInt() >= sw_var)
-                                     || (code == 122 && param.count() >= 5 && param.at(3).toInt() == 1 && param.at(4).toInt() == sw_var)
-                                     || (code == 111 && param.count() >= 4 && param.at(0).toInt() == 1
-                                         && (param.at(1).toInt() == sw_var || (param.at(2).toInt() == 1 && param.at(3).toInt() == sw_var)));
-                            }
+                                found = uses_variable(code, param, sw_var);
                             else if (mode == COMMAND)
                                 found = (code == sw_var);
                             if (found)

@@ -132,7 +132,7 @@ static QString sw_var_name(RPGDB *db, bool is_switch, int id)
 }
 
 //readable description of a found command
-static QString describe_command(RPGDB *db, const QJsonObject &command)
+static QString describe_command(RPGDB *db, const QJsonObject &command, int mode, int sw_var)
 {
     int code = command.value("@code").toInt();
     QJsonArray p = command.value("@parameters").toArray();
@@ -164,6 +164,10 @@ static QString describe_command(RPGDB *db, const QJsonObject &command)
         QString operand = p.at(2).toInt() == 1 ? "Variable " + sw_var_name(db, false, p.at(3).toInt()) : QString::number(p.at(3).toInt());
         return QString("Conditional Branch: Variable %1 %2 %3").arg(sw_var_name(db, false, p.at(1).toInt())).arg(compare.value(p.at(4).toInt(), "?")).arg(operand);
     }
+    if (mode == SearchThread::SWITCH)
+        return command_name(code) + ": uses Switch " + sw_var_name(db, true, sw_var);
+    if (mode == SearchThread::VARIABLE)
+        return command_name(code) + ": uses Variable " + sw_var_name(db, false, sw_var);
     if (p.count() > 0 && p.at(0).isString())
         return command_name(code) + ": " + p.at(0).toString(); //text commands
     return command_name(code);
@@ -216,7 +220,7 @@ void SearchEventDialog::update_gui(QList<int> result)
         else
         {
             where_cell = QString("Command (line %1)").arg(line_id + 1);
-            content_cell = describe_command(db, page.value("@list").toArray().at(line_id).toObject());
+            content_cell = describe_command(db, page.value("@list").toArray().at(line_id).toObject(), this->last_mode, this->last_sw_var);
         }
 
         QStringList cells = {QString::number(map_id), QString::number(event_id), QString::number(page_id), QString::number(line_id),
