@@ -84,6 +84,8 @@ void SearchThread::run()
                                      || (code == 111 && param.count() >= 4 && param.at(0).toInt() == 1
                                          && (param.at(1).toInt() == sw_var || (param.at(2).toInt() == 1 && param.at(3).toInt() == sw_var)));
                             }
+                            else if (mode == COMMAND)
+                                found = (code == sw_var);
                             if (found)
                                 result << id << event.value("@id").toInt() << i << j;
                         }

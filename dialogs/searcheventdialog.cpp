@@ -4,6 +4,47 @@
 #include "RXIO2/rpgmapinfocontroller.h"
 #include "RXIO2/searchthread.h"
 
+//all RPG Maker XP event commands (without continuation codes like 401, 402, 412, ...)
+static const QList<QPair<int,QString>> &command_list()
+{
+    static const QList<QPair<int,QString>> list = {
+        {101, "Show Text"}, {102, "Show Choices"}, {103, "Input Number"}, {104, "Change Text Options"},
+        {105, "Button Input Processing"}, {106, "Wait"}, {108, "Comment"}, {111, "Conditional Branch"},
+        {112, "Loop"}, {113, "Break Loop"}, {115, "Exit Event Processing"}, {116, "Erase Event"},
+        {117, "Call Common Event"}, {118, "Label"}, {119, "Jump to Label"}, {121, "Control Switches"},
+        {122, "Control Variables"}, {123, "Control Self Switch"}, {124, "Control Timer"}, {125, "Change Gold"},
+        {126, "Change Items"}, {127, "Change Weapons"}, {128, "Change Armor"}, {129, "Change Party Member"},
+        {131, "Change Windowskin"}, {132, "Change Battle BGM"}, {133, "Change Battle End ME"},
+        {134, "Change Save Access"}, {135, "Change Menu Access"}, {136, "Change Encounter"},
+        {201, "Transfer Player"}, {202, "Set Event Location"}, {203, "Scroll Map"}, {204, "Change Map Settings"},
+        {205, "Change Fog Color Tone"}, {206, "Change Fog Opacity"}, {207, "Show Animation"},
+        {208, "Change Transparent Flag"}, {209, "Set Move Route"}, {210, "Wait for Move's Completion"},
+        {221, "Prepare for Transition"}, {222, "Execute Transition"}, {223, "Change Screen Color Tone"},
+        {224, "Screen Flash"}, {225, "Screen Shake"}, {231, "Show Picture"}, {232, "Move Picture"},
+        {233, "Rotate Picture"}, {234, "Change Picture Color Tone"}, {235, "Erase Picture"},
+        {236, "Set Weather Effects"}, {241, "Play BGM"}, {242, "Fade Out BGM"}, {245, "Play BGS"},
+        {246, "Fade Out BGS"}, {247, "Memorize BGM/BGS"}, {248, "Restore BGM/BGS"}, {249, "Play ME"},
+        {250, "Play SE"}, {251, "Stop SE"}, {301, "Battle Processing"}, {302, "Shop Processing"},
+        {303, "Name Input Processing"}, {311, "Change HP"}, {312, "Change SP"}, {313, "Change State"},
+        {314, "Recover All"}, {315, "Change EXP"}, {316, "Change Level"}, {317, "Change Parameters"},
+        {318, "Change Skills"}, {319, "Change Equipment"}, {320, "Change Actor Name"}, {321, "Change Actor Class"},
+        {322, "Change Actor Graphic"}, {331, "Change Enemy HP"}, {332, "Change Enemy SP"},
+        {333, "Change Enemy State"}, {334, "Enemy Recover All"}, {335, "Enemy Appearance"},
+        {336, "Enemy Transform"}, {337, "Show Battle Animation"}, {338, "Deal Damage"}, {339, "Force Action"},
+        {340, "Abort Battle"}, {351, "Call Menu Screen"}, {352, "Call Save Screen"}, {353, "Game Over"},
+        {354, "Return to Title Screen"}, {355, "Script"},
+    };
+    return list;
+}
+
+static QString command_name(int code)
+{
+    for (const auto &c : command_list())
+        if (c.first == code)
+            return c.second;
+    return QString("Command %1").arg(code);
+}
+
 SearchEventDialog::SearchEventDialog(RPGDB *db) :
     QWidget(),
     ui(new Ui::SearchEventDialog)
@@ -19,6 +60,9 @@ SearchEventDialog::SearchEventDialog(RPGDB *db) :
 
     this->ui->switch_widget->setSwitchWidget(db);
     this->ui->variable_widget->setVariableWidget(db);
+
+    for (const auto &c : command_list())
+        this->ui->combo_command->addItem(QString("%1: %2").arg(c.first).arg(c.second), c.first);
 
     this->ui->line_text->setFocus();
 }
@@ -42,6 +86,11 @@ void SearchEventDialog::on_button_ok_clicked()
     {
         mode = SearchThread::VARIABLE;
         sw_var = this->ui->variable_widget->getValue();
+    }
+    else if (this->ui->radio_command->isChecked())
+    {
+        mode = SearchThread::COMMAND;
+        sw_var = this->ui->combo_command->currentData().toInt();
     }
 
 
@@ -115,7 +164,9 @@ static QString describe_command(RPGDB *db, const QJsonObject &command)
         QString operand = p.at(2).toInt() == 1 ? "Variable " + sw_var_name(db, false, p.at(3).toInt()) : QString::number(p.at(3).toInt());
         return QString("Conditional Branch: Variable %1 %2 %3").arg(sw_var_name(db, false, p.at(1).toInt())).arg(compare.value(p.at(4).toInt(), "?")).arg(operand);
     }
-    return p.at(0).toString(); //text commands
+    if (p.count() > 0 && p.at(0).isString())
+        return command_name(code) + ": " + p.at(0).toString(); //text commands
+    return command_name(code);
 }
 
 //readable description of the page condition containing the switch / variable
