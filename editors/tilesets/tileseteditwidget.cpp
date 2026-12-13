@@ -1,5 +1,7 @@
 #include "tileseteditwidget.h"
 
+#include <QTimer>
+
 #include "tile.h"
 #include "RXIO2/rpgdb.h"
 #include "RXIO2/fileopener.h"
@@ -24,6 +26,25 @@ TilesetEditWidget::TilesetEditWidget(QWidget *parent) : QGraphicsView(parent)
     this->opt.mode = Tile::PASSAGES;
 }
 
+
+void TilesetEditWidget::focus_on(int y)
+{
+    if (this->isVisible())
+        this->centerOn(128, y);
+    else
+        this->pending_focus_y = y; //geometry not known yet, apply in showEvent
+}
+
+void TilesetEditWidget::showEvent(QShowEvent *event)
+{
+    QGraphicsView::showEvent(event);
+    if (this->pending_focus_y < 0)
+        return;
+    int y = this->pending_focus_y;
+    this->pending_focus_y = -1;
+    //after the layout of the window is done
+    QTimer::singleShot(0, this, [=](){ this->centerOn(128, y); });
+}
 
 void TilesetEditWidget::set_mode(int mode)
 {

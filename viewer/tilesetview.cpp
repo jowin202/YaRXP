@@ -150,13 +150,6 @@ void TilesetView::mouseDoubleClickEvent(QMouseEvent *event)
 
     if (this->current_id < 0) return; //dont do anything if no tileset is loaded
 
-    if (mapToScene(event->pos()).y() < 32)
-        return; //view autotiles
-
-    //QPointF posf = mapToScene(event->pos());
-    //QPoint pos = QPoint((int)posf.x()/32, (int)posf.y()/32);
-
-
     DataEditor *da = new DataEditor;
     da->setDB(this->db);
     da->set_widget(DataEditor::TILESETS);

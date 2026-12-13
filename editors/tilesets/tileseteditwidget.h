@@ -26,6 +26,12 @@ public:
     void change_passage(int pos, int val);
     void change_terrain(int pos, int val);
 
+    //scroll so the tile at scene y is centered, also if the view is not shown yet
+    void focus_on(int y);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
 
 public slots:
     void update_tileset();
@@ -38,6 +44,7 @@ private:
     QGraphicsPixmapItem *autotiles_items[8];
 
     tile_options opt;
+    int pending_focus_y = -1;
 };
 
 #endif // TILESETEDITWIDGET_H

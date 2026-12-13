@@ -44,10 +44,7 @@ void EditTilesets::setEC(RPGEditorController *ec)
 
 void EditTilesets::focus_on_tile(int y_value)
 {
-    //wait 100msec until window is defined (otherwise wrong position)
-    QTimer::singleShot(100, [=](){
-        this->ui->tileset_widget->centerOn(128, y_value);
-    });
+    this->ui->tileset_widget->focus_on(y_value);
 }
 
 
