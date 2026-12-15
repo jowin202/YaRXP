@@ -373,7 +373,8 @@ void PBSFileEditor::build_form(int index)
     this->id_widget = new PBSFieldWidget(id_field, this->project, this->form);
     this->id_widget->set_values({s.id});
     connect(this->id_widget, &PBSFieldWidget::changed, this, [this]() {
-        this->id_changed(PBSDocument::split_csv(this->id_widget->values().value(0)).join(","));
+        QString value = this->id_widget->file_values().value(0);
+        this->id_changed(value == this->form_id ? value : PBSDocument::split_csv(value).join(","));
     });
     QLabel *id_label = new QLabel("<b>ID</b>", this->form);
     layout->addRow(id_label, with_description(this->id_widget, this->schema.id_description, this->form));
@@ -382,6 +383,7 @@ void PBSFileEditor::build_form(int index)
     {
         QLineEdit *comment = new QLineEdit(s.comment, this->form);
         connect(comment, &QLineEdit::textChanged, this, [this, index](QString text) {
+            if (text.trimmed() == this->doc->sections.at(index).comment) return;
             this->doc->sections[index].comment = text.trimmed();
             this->mark_modified();
         });
@@ -396,6 +398,7 @@ void PBSFileEditor::build_form(int index)
             QStringList lines;
             for (QString l : this->section_lines->toPlainText().split('\n'))
                 if (!l.trimmed().isEmpty()) lines.append(l.trimmed());
+            if (lines == this->doc->sections.at(index).lines) return;
             this->doc->sections[index].lines = lines;
             this->mark_modified();
         });
@@ -473,7 +476,9 @@ void PBSFileEditor::field_changed(PBSFieldWidget *w)
 {
     int index = this->current_index();
     if (index < 0) return;
-    this->doc->sections[index].set_values(w->field().key, w->values());
+    QStringList values = w->file_values();
+    if (values == this->doc->sections.at(index).values(w->field().key)) return;
+    this->doc->sections[index].set_values(w->field().key, values);
     this->mark_modified();
     QString key = w->field().key;
     if (key == "Name" || key == "Type" || key == "TrainerType")
@@ -487,6 +492,12 @@ void PBSFileEditor::id_changed(QString id)
     int index = this->current_index();
     if (index < 0) return;
     id = id.trimmed();
+    if (id == this->doc->sections.at(index).id.trimmed())
+    {
+        this->id_widget->setStyleSheet(QString());
+        this->id_widget->setToolTip(QString());
+        return;
+    }
     int other = this->doc->find(id);
     bool valid = !id.isEmpty() && (other < 0 || other == index || this->schema.base == "battle_facility_lists");
     this->id_widget->setStyleSheet(valid ? QString() : "background: #ffd0d0;");
@@ -603,7 +614,9 @@ void PBSFileEditor::show_pokemon(int row)
     PBSFieldWidget *main = new PBSFieldWidget(main_field, this->project, box);
     main->set_values({p.value});
     connect(main, &PBSFieldWidget::changed, this, [this, main, index, row]() {
-        this->doc->sections[index].pokemon[row].value = main->values().value(0);
+        QString value = main->file_values().value(0);
+        if (value == this->doc->sections.at(index).pokemon.at(row).value) return;
+        this->doc->sections[index].pokemon[row].value = value;
         this->mark_modified();
         QStringList v = PBSDocument::split_csv(main->values().value(0));
         if (this->team_list->item(row))
@@ -624,11 +637,14 @@ void PBSFileEditor::show_pokemon(int row)
         connect(w, &PBSFieldWidget::changed, this, [this, w, index, row]() {
             QList<PBSKeyValue> &fields = this->doc->sections[index].pokemon[row].fields;
             QString key = w->field().key;
+            QStringList old;
+            for (const PBSKeyValue &kv : fields) if (kv.first == key) old.append(kv.second);
+            if (old == w->file_values()) return;
             int pos = -1;
             for (int i = fields.count() - 1; i >= 0; i--)
                 if (fields.at(i).first == key) { pos = i; fields.removeAt(i); }
             if (pos < 0) pos = fields.count();
-            for (const QString &v : w->values()) fields.insert(pos++, PBSKeyValue(key, v));
+            for (const QString &v : w->file_values()) fields.insert(pos++, PBSKeyValue(key, v));
             this->mark_modified();
         });
         QLabel *label = new QLabel(f.key, box);
@@ -690,6 +706,23 @@ void PBSFileEditor::lines_changed()
         }
         if (!empty) lines.append(parts.join(";"));
     }
+    //compare without the spaces the table drops
+    QStringList old;
+    for (const QString &l : this->doc->lines)
+    {
+        QStringList parts = l.split(';');
+        for (QString &p : parts) p = p.trimmed();
+        while (parts.count() < this->lines_table->columnCount()) parts.append(QString());
+        old.append(parts.mid(0, qMax(int(parts.count()), int(this->lines_table->columnCount()))).join(";"));
+    }
+    QStringList now;
+    for (const QString &l : lines)
+    {
+        QStringList parts = l.split(';');
+        while (parts.count() < this->lines_table->columnCount()) parts.append(QString());
+        now.append(parts.join(";"));
+    }
+    if (now == old) return;
     this->doc->lines = lines;
     this->mark_modified();
 }

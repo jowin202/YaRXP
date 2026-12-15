@@ -129,7 +129,7 @@ bool MainWindow::save_project()
 
 bool MainWindow::maybe_save()
 {
-    if (this->db.project_dir.isEmpty())
+    if (!this->db.is_modified())
         return true;
 
     auto reply = QMessageBox::question(

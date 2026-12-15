@@ -32,6 +32,8 @@ public:
     void load_project(QString dir);
     void save_project();
     void close_project();
+    //true if anything differs from the state after the last load/save
+    bool is_modified() const;
 
     enum {ACTORS, CLASSES, SKILLS, ITEMS, WEAPONS, ARMORS, ENEMIES, TROOPS, STATES, ANIMATIONS, TILESETS, COMMONEVENTS, SYSTEM, SCRIPTS};
 
@@ -173,6 +175,8 @@ private:
     QJsonDocument *files[14] = {&actor_file, &class_file, &skill_file, &item_file, &weapon_file, &armor_file, &enemy_file, &troop_file, &state_file, &animation_file, &tileset_file, &common_event_file, &system_file, &script_file };
 
     QJsonDocument mapinfo_file;
+    QByteArray state_hash() const;
+    QByteArray saved_hash; //state after load/save
     QMap<int,QJsonDocument*> map_files;
 
 

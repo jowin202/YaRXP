@@ -303,7 +303,7 @@ PBSFieldWidget::PBSFieldWidget(const PBSField &field, PBSProject *project, QWidg
             this->long_text->setMaximumHeight(64);
             this->long_text->setTabChangesFocus(true);
             layout->addWidget(this->long_text);
-            connect(this->long_text, &QPlainTextEdit::textChanged, this, [this]() { if (!this->updating) emit changed(); });
+            connect(this->long_text, &QPlainTextEdit::textChanged, this, [this]() { this->notify(); });
             return;
         }
         QHBoxLayout *row = new QHBoxLayout();
@@ -317,7 +317,7 @@ PBSFieldWidget::PBSFieldWidget(const PBSField &field, PBSProject *project, QWidg
                 row->addWidget(label);
             }
             PBSComponent *c = new PBSComponent(this->components.at(i), project->model(field.enums.value(i)), this);
-            connect(c, &PBSComponent::changed, this, [this]() { if (!this->updating) emit changed(); });
+            connect(c, &PBSComponent::changed, this, [this]() { this->notify(); });
             this->fixed.append(c);
             row->addWidget(c, 1);
         }
@@ -341,7 +341,7 @@ PBSFieldWidget::PBSFieldWidget(const PBSField &field, PBSProject *project, QWidg
     this->table->setSelectionBehavior(QAbstractItemView::SelectRows);
     this->table->setEditTriggers(QAbstractItemView::AllEditTriggers);
     this->table->setItemDelegate(new PBSTableDelegate(this->components, models, this->table));
-    connect(this->table, &QTableWidget::itemChanged, this, [this]() { if (!this->updating) emit changed(); });
+    connect(this->table, &QTableWidget::itemChanged, this, [this]() { this->notify(); });
     layout->addWidget(this->table);
 
     QHBoxLayout *buttons = new QHBoxLayout();
@@ -425,6 +425,26 @@ void PBSFieldWidget::set_values(QStringList values)
         this->fit_table();
     }
     this->updating = false;
+    this->original = values;
+    this->baseline = this->values();
+    this->last = this->baseline;
+}
+
+void PBSFieldWidget::notify()
+{
+    if (this->updating) return;
+    //focus changes, opened cell editors etc. may report a change without a different value
+    QStringList now = this->values();
+    if (now == this->last) return;
+    this->last = now;
+    emit changed();
+}
+
+QStringList PBSFieldWidget::file_values() const
+{
+    //unchanged compared to the loaded state: keep the text exactly as it was in the file
+    QStringList now = this->values();
+    return now == this->baseline ? this->original : now;
 }
 
 QStringList PBSFieldWidget::values() const
@@ -489,7 +509,7 @@ void PBSFieldWidget::remove_row()
     if (row < 0) return;
     this->table->removeRow(row);
     this->fit_table();
-    emit changed();
+    this->notify();
 }
 
 void PBSFieldWidget::move_row(int delta)
@@ -507,5 +527,5 @@ void PBSFieldWidget::move_row(int delta)
     }
     this->updating = false;
     this->table->setCurrentCell(target, this->table->currentColumn());
-    emit changed();
+    this->notify();
 }

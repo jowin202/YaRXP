@@ -104,6 +104,8 @@ public:
 
     void set_values(QStringList values);
     QStringList values() const;
+    //values for the file: the loaded raw text as long as the value was not changed
+    QStringList file_values() const;
     const PBSField &field() const { return this->f; }
 
 signals:
@@ -118,8 +120,10 @@ private:
     QStringList cells(QString value) const;
     QString join(QStringList components) const;
     void fit_table();
+    void notify();
 
     PBSField f;
+    QStringList original, baseline, last;
     QString components; //type letters without "*" / "^"
     bool repeat_all = false; //"*"
     bool repeat_key = false; //"^"

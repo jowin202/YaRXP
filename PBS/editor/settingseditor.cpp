@@ -301,6 +301,7 @@ void SettingsEditor::build_form(int index)
         QString value = chunk.value.trimmed();
 
         auto set_value = [this, index, c](QString v) {
+            if (this->scripts.at(index).chunks.at(c).value == v) return;
             this->scripts[index].chunks[c].value = v;
             this->mark_modified(index);
         };

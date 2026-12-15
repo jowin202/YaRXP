@@ -1,4 +1,6 @@
 #include "rpgdb.h"
+
+#include <QCryptographicHash>
 #include "parser.h"
 #include "writer.h"
 #include "rpgeditorcontroller.h"
@@ -110,6 +112,7 @@ void RPGDB::load_project(QString dir)
     this->script_file = new_script_file;
     this->mapinfo_file = new_mapinfo_file;
     this->map_files = new_map_files;
+    this->saved_hash = this->state_hash();
 
     this->project_dir = dir;
     this->data_dir = new_data_dir;
@@ -162,14 +165,38 @@ void RPGDB::save_project()
 
     for (auto it = map_files.constBegin(); it != map_files.constEnd(); ++it)
         write(it.value(), data_file_path(this->data_dir, map_file_name(it.key())));
+
+    this->saved_hash = this->state_hash();
+}
+
+QByteArray RPGDB::state_hash() const
+{
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    for (const QJsonDocument *doc : this->files)
+        hash.addData(doc->toJson(QJsonDocument::Compact));
+    hash.addData(this->mapinfo_file.toJson(QJsonDocument::Compact));
+    for (auto it = this->map_files.constBegin(); it != this->map_files.constEnd(); ++it)
+    {
+        hash.addData(QByteArray::number(it.key()));
+        hash.addData(it.value()->toJson(QJsonDocument::Compact));
+    }
+    return hash.result();
+}
+
+bool RPGDB::is_modified() const
+{
+    if (this->project_dir.isEmpty()) return false;
+    return this->state_hash() != this->saved_hash;
 }
 
 bool RPGDB::save_scripts(QJsonArray scripts)
 {
     if (this->project_dir.isEmpty())
         return false;
+    bool was_saved = this->state_hash() == this->saved_hash;
     this->script_file = QJsonDocument(scripts);
     Writer writer(&script_file, data_file_path(this->data_dir, "Scripts.rxdata"), true); //base64
+    if (was_saved) this->saved_hash = this->state_hash(); //nothing else unsaved
     return true;
 }
 
