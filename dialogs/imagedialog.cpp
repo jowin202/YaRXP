@@ -2,6 +2,8 @@
 #include <QFileInfo>
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QDesktopServices>
+#include <QUrl>
 #include "ui_imagedialog.h"
 
 #include "RXIO2/rpgdb.h"
@@ -233,3 +235,11 @@ void ImageDialog::on_list_itemDoubleClicked(QListWidgetItem *item)
     this->on_button_ok_clicked();
 }
 
+void ImageDialog::on_button_open_folder_clicked()
+{
+    QString dir = this->folder_name;
+    if (dir.isEmpty() || !QDir(dir).exists())
+        return;
+    //the system file manager (Finder, Explorer, the desktop's file manager on Linux)
+    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(dir).absolutePath()));
+}

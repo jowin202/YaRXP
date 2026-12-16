@@ -2,6 +2,8 @@
 #include <QFileInfo>
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QDesktopServices>
+#include <QUrl>
 #include "ui_audiodialog.h"
 
 #include "RXIO2/rpgdb.h"
@@ -116,3 +118,11 @@ void AudioDialog::on_list_doubleClicked(const QModelIndex &index)
         this->on_button_ok_clicked();
 }
 
+void AudioDialog::on_button_open_folder_clicked()
+{
+    QString dir = this->directory;
+    if (dir.isEmpty() || !QDir(dir).exists())
+        return;
+    //the system file manager (Finder, Explorer, the desktop's file manager on Linux)
+    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(dir).absolutePath()));
+}

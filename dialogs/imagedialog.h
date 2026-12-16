@@ -47,6 +47,7 @@ private slots:
     void on_button_ok_clicked();
     void on_button_cancel_clicked();
     void on_button_copy_path_clicked();
+    void on_button_open_folder_clicked();
 
     void on_list_currentRowChanged(int currentRow);
 

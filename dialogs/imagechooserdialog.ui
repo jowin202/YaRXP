@@ -130,6 +130,16 @@
       </widget>
      </item>
      <item>
+      <widget class="QPushButton" name="button_open_folder">
+       <property name="toolTip">
+        <string>Open the folder of these files in the file manager</string>
+       </property>
+       <property name="text">
+        <string>Open Folder</string>
+       </property>
+      </widget>
+     </item>
+     <item>
       <spacer name="horizontalSpacer">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>

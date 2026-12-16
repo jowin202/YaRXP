@@ -2,6 +2,8 @@
 #include <QFileInfo>
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QDesktopServices>
+#include <QUrl>
 #include "ui_imagechooserdialog.h"
 
 #include "RXIO2/rpgdb.h"
@@ -228,3 +230,14 @@ void ImageChooserDialog::on_slider_hue_sliderMoved(int position)
     this->update_image();
 }
 
+void ImageChooserDialog::on_button_open_folder_clicked()
+{
+    //"(Tileset)" selected: the tileset folder, otherwise the characters
+    QString dir = this->db->character_dir;
+    if (this->ui->list->currentRow() == 1 && tileset_id > 0)
+        dir = this->db->tileset_dir;
+    if (dir.isEmpty() || !QDir(dir).exists())
+        return;
+    //the system file manager (Finder, Explorer, the desktop's file manager on Linux)
+    QDesktopServices::openUrl(QUrl::fromLocalFile(QDir(dir).absolutePath()));
+}
