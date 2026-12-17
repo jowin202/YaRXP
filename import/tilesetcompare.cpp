@@ -1,6 +1,7 @@
 #include "tilesetcompare.h"
 
 #include <QSet>
+#include <QPainter>
 #include <climits>
 
 static const int TILE = 32;
@@ -100,11 +101,8 @@ static int score_of(const QByteArray &features_a, const QByteArray &features_b,
     return qMin(255, qMax(average, worst_block / 2));
 }
 
-void TilesetCompare::match_tile(int source_id, int *target_id, int *score)
+void TilesetCompare::match(const Tile &tile, int *target_id, int *score)
 {
-    int index = source_id - 0x180;
-    Tile tile = make_tile(this->tileset2, TILE * (index % 8), TILE * (index / 8));
-
     if (tile.blank) { *target_id = 0; *score = 0; return; }
     if (this->target_exact.contains(tile.exact))
     {
@@ -128,6 +126,43 @@ void TilesetCompare::match_tile(int source_id, int *target_id, int *score)
     if (best == INT_MAX) { *score = 255; return; }
     const Tile &target = this->target_tiles.value(*target_id);
     *score = score_of(tile.features, target.features, tile.exact, target.exact);
+}
+
+void TilesetCompare::match_tile(int source_id, int *target_id, int *score)
+{
+    int index = source_id - 0x180;
+    this->match(make_tile(this->tileset2, TILE * (index % 8), TILE * (index / 8)), target_id, score);
+}
+
+void TilesetCompare::match_stack(const int layers[3], int *target_id, int *score)
+{
+    //the layers drawn over each other, like on the map
+    QImage img(TILE, TILE, QImage::Format_ARGB32);
+    img.fill(Qt::transparent);
+    QPainter painter(&img);
+    for (int z = 0; z < 3; z++)
+    {
+        int id = layers[z];
+        if (id >= 0x180)
+            painter.drawImage(0, 0, this->tileset2, TILE * ((id - 0x180) % 8), TILE * ((id - 0x180) / 8), TILE, TILE);
+        else if (id >= 48)
+            painter.drawImage(0, 0, this->autotiles2, TILE * (id % 8), TILE * (id / 8), TILE, TILE);
+    }
+    painter.end();
+    this->match(make_tile(img, 0, 0), target_id, score);
+}
+
+QString TilesetCompare::stack_key(int l1, int l2, int l3)
+{
+    return QString("%1,%2,%3").arg(l1 < 48 ? 0 : l1).arg(l2 < 48 ? 0 : l2).arg(l3 < 48 ? 0 : l3);
+}
+
+bool TilesetCompare::parse_stack_key(const QString &key, int layers[3])
+{
+    QStringList parts = key.split(',');
+    if (parts.count() != 3) return false;
+    for (int z = 0; z < 3; z++) layers[z] = parts.at(z).toInt();
+    return true;
 }
 
 void TilesetCompare::match_autotile(int group, int *target_group, int shape_scores[48])
@@ -194,6 +229,20 @@ void TilesetCompare::run()
         if (id >= 0x180) used_tiles.insert(id);
         else if (id >= 48) used_autotiles.insert(id / 48);
     }
+    //cells with more than one layer
+    int width = map_data.value("x").toInt();
+    int height = map_data.value("y").toInt();
+    QSet<QString> stacks;
+    for (int i = 0; i < width * height; i++)
+    {
+        int layers[3], count = 0;
+        for (int z = 0; z < 3; z++)
+        {
+            layers[z] = values.at(i + z * width * height).toInt();
+            if (layers[z] >= 48) count++;
+        }
+        if (count > 1) stacks.insert(stack_key(layers[0], layers[1], layers[2]));
+    }
     //events can show a tile of the tileset as graphic
     QJsonObject events = map.value("@events").toObject();
     for (auto it = events.constBegin(); it != events.constEnd(); ++it)
@@ -202,7 +251,7 @@ void TilesetCompare::run()
             int id = page.toObject().value("@graphic").toObject().value("@tile_id").toInt();
             if (id >= 0x180) used_tiles.insert(id);
         }
-    emit progress_start(used_tiles.count() + used_autotiles.count());
+    emit progress_start(used_tiles.count() + used_autotiles.count() + stacks.count());
     int done = 0;
 
     QJsonObject mapping;
@@ -229,6 +278,29 @@ void TilesetCompare::run()
         emit progress(++done);
     }
 
+    //merge only where it repairs something: the layers alone fit badly, together they fit well
+    QJsonObject merges;
+    QJsonObject merge_scores;
+    for (const QString &key : stacks)
+    {
+        int layers[3];
+        parse_stack_key(key, layers);
+        int worst = 0;
+        for (int z = 0; z < 3; z++)
+            if (layers[z] >= 48) worst = qMax(worst, scores.value(QString::number(layers[z])).toInt());
+        if (worst > GOOD)
+        {
+            int target_id, score;
+            this->match_stack(layers, &target_id, &score);
+            if (target_id >= 0x180 && score <= GOOD && score < worst)
+            {
+                merges.insert(key, target_id);
+                merge_scores.insert(key, score);
+            }
+        }
+        emit progress(++done);
+    }
+
     emit progress(done);
-    emit has_result(mapping, scores);
+    emit has_result(mapping, scores, merges, merge_scores);
 }

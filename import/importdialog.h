@@ -62,13 +62,35 @@ private slots:
 private:
     int target_tileset_id();
     void reset_adjustment(QString text);
+    //stored adjustments: per source map and target tileset, kept while the dialog is open
+    struct Adjustment
+    {
+        bool adjusted = false;
+        QHash<int,int> mapping, scores, overrides;
+        QHash<QString,int> merges, merge_scores, merge_overrides;
+    };
+    static QString adjustment_key(int map_id, int tileset_id) { return QString("%1:%2").arg(map_id).arg(tileset_id); }
+    void store_adjustment();
+    bool restore_adjustment(); //for the current map and tileset; false if there is none
+    QHash<int,int> stored_tile_mapping(int map_id, int tileset_id) const; //mapping + overrides
+    QHash<QString,int> stored_merges(int map_id, int tileset_id) const;   //merges + merge overrides, only merged cells
+    void update_marks(); //adjusted maps (for the selected tileset) are shown bold
     void rebuild_adjusted(); //applies mapping + overrides to the map, updates marks and statistics
 
     int effective_id(int source_id) const;
     int effective_score(int source_id) const;
-    QList<int> used_source_ids() const; //tile ids of all cells and event graphics
+    //merged cells (TilesetCompare): layer combination -> one target tile, -1 = not merged
+    static int merge_target(bool adjusted, const QHash<QString,int> &merges, const QHash<QString,int> &merge_overrides,
+                            const QHash<int,int> &overrides, const QString &key);
+    int effective_merge(const QString &key) const;
+    int effective_merge_score(const QString &key) const;
+    QHash<QString,int> effective_merges() const; //all merged layer combinations of the current map
+    QString cell_key(int x, int y) const;        //layer combination of a cell, empty with less than 2 layers
+    //tile ids of all cells and event graphics; without_merged: not the layers of merged cells
+    QList<int> used_source_ids(bool without_merged = false) const;
 
     QImage source_tile_image(int id);
+    QImage source_cell_image(const QString &key); //the layers of a cell drawn over each other
     void choose_replacement(int x, int y);
     QString add_missing_tiles(bool as_copy, int *added_tiles, int *added_autotiles, QStringList *skipped);
 
@@ -102,11 +124,15 @@ private:
     QHash<int,int> mapping;
     QHash<int,int> scores;
     QHash<int,int> overrides;
+    QHash<QString,int> merges;          //layer combination -> target tile (see TilesetCompare)
+    QHash<QString,int> merge_scores;
+    QHash<QString,int> merge_overrides; //chosen by hand, -1 = keep the layers
     QSet<int> passage_mismatch; //source ids whose passability differs after conversion
     QVector<int> marks;
 
     int id = 0;
     QHash<int,QTreeWidgetItem*> id_map;
+    QHash<QString, Adjustment> adjustments;
 };
 
 #endif // IMPORTDIALOG_H

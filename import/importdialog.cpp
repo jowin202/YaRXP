@@ -22,6 +22,8 @@
 #include <QEventLoop>
 #include <QPushButton>
 
+static QJsonObject map_tiles(QJsonObject map, const QHash<int,int> &mapping, const QHash<QString,int> &merges);
+
 ImportDialog::ImportDialog(RPGDB *db, QWidget *parent) :
     QWidget(parent),
     ui(new Ui::ImportDialog)
@@ -33,8 +35,10 @@ ImportDialog::ImportDialog(RPGDB *db, QWidget *parent) :
     this->db->fill_combo(this->ui->combo_tileset,RPGDB::TILESETS, true, 3);
     this->ui->combo_tileset->setCurrentIndex(0);
     connect(this->ui->combo_tileset, &QComboBox::currentIndexChanged, this, [=](){
-        //an adjusted map only fits the tileset it was adjusted to
+        //an adjusted map only fits the tileset it was adjusted to (stored per tileset)
         this->reset_adjustment("Not adjusted yet: the right side shows the original tile ids with the selected tileset.");
+        this->restore_adjustment();
+        this->update_marks();
         this->display_maps();
     });
 
@@ -289,6 +293,7 @@ void ImportDialog::on_button_browse_clicked()
     this->ui->label_before->clear();
     this->ui->label_after->clear();
     this->reset_adjustment("Choose a map.");
+    this->adjustments.clear(); //they belong to the maps of the previous project
 
     this->list_maps();
 }
@@ -302,6 +307,7 @@ void ImportDialog::on_treeWidget_currentItemChanged(QTreeWidgetItem *current, QT
     if (secondary_db->get_mapfile_by_id(id) == 0) return;
     this->map = secondary_db->get_mapfile_by_id(id)->object();
     this->reset_adjustment("Not adjusted yet: the right side shows the original tile ids with the selected tileset.");
+    this->restore_adjustment(); //adjusted before (also manual corrections)
     this->display_maps();
 }
 
@@ -311,6 +317,9 @@ void ImportDialog::reset_adjustment(QString text)
     this->mapping.clear();
     this->scores.clear();
     this->overrides.clear();
+    this->merges.clear();
+    this->merge_scores.clear();
+    this->merge_overrides.clear();
     this->passage_mismatch.clear();
     this->marks.clear();
     this->adjusted_map = this->map;
@@ -331,11 +340,76 @@ int ImportDialog::effective_score(int source_id) const
     return this->scores.value(source_id, 0);
 }
 
-QList<int> ImportDialog::used_source_ids() const
+int ImportDialog::merge_target(bool adjusted, const QHash<QString,int> &merges, const QHash<QString,int> &merge_overrides,
+                               const QHash<int,int> &overrides, const QString &key)
+{
+    if (merge_overrides.contains(key)) return merge_overrides.value(key);
+    //a layer corrected by hand: the layers are kept
+    int layers[3];
+    if (!TilesetCompare::parse_stack_key(key, layers)) return -1;
+    for (int z = 0; z < 3; z++)
+        if (layers[z] >= 48 && overrides.contains(layers[z])) return -1;
+    if (adjusted && merges.contains(key)) return merges.value(key);
+    return -1;
+}
+
+int ImportDialog::effective_merge(const QString &key) const
+{
+    if (key.isEmpty()) return -1;
+    return merge_target(this->adjusted, this->merges, this->merge_overrides, this->overrides, key);
+}
+
+int ImportDialog::effective_merge_score(const QString &key) const
+{
+    if (this->merge_overrides.contains(key)) return 0;
+    return this->merge_scores.value(key, 0);
+}
+
+QHash<QString,int> ImportDialog::effective_merges() const
+{
+    QHash<QString,int> result;
+    QSet<QString> keys(this->merges.keyBegin(), this->merges.keyEnd());
+    for (auto it = this->merge_overrides.constBegin(); it != this->merge_overrides.constEnd(); ++it) keys.insert(it.key());
+    for (const QString &key : keys)
+    {
+        int target = this->effective_merge(key);
+        if (target >= 0) result.insert(key, target);
+    }
+    return result;
+}
+
+QString ImportDialog::cell_key(int x, int y) const
+{
+    QJsonObject data = this->map.value("@data").toObject();
+    int width = data.value("x").toInt();
+    int height = data.value("y").toInt();
+    QJsonArray values = data.value("values").toArray();
+    int layers[3], count = 0;
+    for (int z = 0; z < 3; z++)
+    {
+        layers[z] = values.at(x + y * width + z * width * height).toInt();
+        if (layers[z] >= 48) count++;
+    }
+    return count > 1 ? TilesetCompare::stack_key(layers[0], layers[1], layers[2]) : QString();
+}
+
+QList<int> ImportDialog::used_source_ids(bool without_merged) const
 {
     QSet<int> ids;
-    for (const QJsonValue &v : this->map.value("@data").toObject().value("values").toArray())
-        if (v.toInt() >= 48) ids.insert(v.toInt());
+    QJsonObject data = this->map.value("@data").toObject();
+    int width = data.value("x").toInt();
+    int height = data.value("y").toInt();
+    QJsonArray values = data.value("values").toArray();
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            if (without_merged && this->effective_merge(this->cell_key(x, y)) >= 0) continue;
+            for (int z = 0; z < 3; z++)
+            {
+                int id = values.at(x + y * width + z * width * height).toInt();
+                if (id >= 48) ids.insert(id);
+            }
+        }
     QJsonObject events = this->map.value("@events").toObject();
     for (auto it = events.constBegin(); it != events.constEnd(); ++it)
         for (const QJsonValue &page : it.value().toObject().value("@pages").toArray())
@@ -350,34 +424,12 @@ QList<int> ImportDialog::used_source_ids() const
 
 void ImportDialog::rebuild_adjusted()
 {
+    QHash<int,int> tile_mapping;
+    for (int source_id : this->used_source_ids())
+        tile_mapping.insert(source_id, this->effective_id(source_id));
+    QHash<QString,int> cell_merges = this->effective_merges();
+    this->adjusted_map = map_tiles(this->map, tile_mapping, cell_merges);
     QJsonObject data = this->map.value("@data").toObject();
-    QJsonArray values = data.value("values").toArray();
-    for (int i = 0; i < values.count(); i++)
-        values[i] = this->effective_id(values.at(i).toInt());
-    data.insert("values", values);
-    this->adjusted_map = this->map;
-    this->adjusted_map.insert("@data", data);
-
-    //tiles as event graphics
-    QJsonObject events = this->map.value("@events").toObject();
-    for (auto it = events.begin(); it != events.end(); ++it)
-    {
-        if (it.key() == "RXClass") continue;
-        QJsonObject event = it.value().toObject();
-        QJsonArray pages = event.value("@pages").toArray();
-        for (int p = 0; p < pages.count(); p++)
-        {
-            QJsonObject page = pages.at(p).toObject();
-            QJsonObject graphic = page.value("@graphic").toObject();
-            if (graphic.value("@tile_id").toInt() < 0x180) continue;
-            graphic.insert("@tile_id", this->effective_id(graphic.value("@tile_id").toInt()));
-            page.insert("@graphic", graphic);
-            pages[p] = page;
-        }
-        event.insert("@pages", pages);
-        it.value() = event;
-    }
-    this->adjusted_map.insert("@events", events);
 
     //passability: compare the passage bits (4 directions) of source and target tile
     this->passage_mismatch.clear();
@@ -385,7 +437,7 @@ void ImportDialog::rebuild_adjusted()
             .value("@passages").toObject().value("values").toArray();
     QJsonArray target_passages = db->get_tileset_by_id(this->target_tileset_id())
             .value("@passages").toObject().value("values").toArray();
-    for (int source_id : this->used_source_ids())
+    for (int source_id : this->used_source_ids(true))
     {
         int target_id = this->effective_id(source_id);
         if ((source_passages.at(source_id).toInt() & 0x0f) != (target_passages.at(target_id).toInt() & 0x0f))
@@ -395,14 +447,39 @@ void ImportDialog::rebuild_adjusted()
     //marks and statistics per cell (worst layer counts)
     int width = data.value("x").toInt();
     int height = data.value("y").toInt();
-    QJsonArray source_values = this->map.value("@data").toObject().value("values").toArray();
+    QJsonArray source_values = data.value("values").toArray();
     this->marks = QVector<int>(width * height, MARK_NONE);
-    int exact = 0, good = 0, rough = 0, poor = 0, manual = 0, passage = 0;
+    int exact = 0, good = 0, rough = 0, poor = 0, manual = 0, passage = 0, merged = 0;
     for (int y = 0; y < height; y++)
     {
         for (int x = 0; x < width; x++)
         {
             int mark = MARK_NONE;
+            QString key = this->cell_key(x, y);
+            int merge = cell_merges.value(key, -1);
+            if (merge >= 0)
+            {
+                //merged cell: one tile, blocked where any of the layers was blocked
+                merged++;
+                int score = this->effective_merge_score(key);
+                if (this->merge_overrides.contains(key)) manual++;
+                else if (score == 0) exact++;
+                else if (score <= TilesetCompare::GOOD) good++;
+                else if (score <= TilesetCompare::ROUGH) rough++;
+                else poor++;
+
+                int source_bits = 0;
+                for (int z = 0; z < 3; z++)
+                {
+                    int source_id = source_values.at(x + y * width + z * width * height).toInt();
+                    if (source_id >= 48) source_bits |= source_passages.at(source_id).toInt() & 0x0f;
+                }
+                if (score > TilesetCompare::ROUGH) mark = MARK_POOR;
+                else if (source_bits != (target_passages.at(merge).toInt() & 0x0f)) { mark = MARK_PASSAGE; passage++; }
+                else if (score > TilesetCompare::GOOD) mark = MARK_ROUGH;
+                this->marks[x + y * width] = mark;
+                continue;
+            }
             for (int z = 0; z < 3; z++)
             {
                 int source_id = source_values.at(x + y * width + z * width * height).toInt();
@@ -422,13 +499,96 @@ void ImportDialog::rebuild_adjusted()
         }
     }
 
-    //counted per tile (a cell can have up to 3 layers)
+    //counted per tile (a cell can have up to 3 layers, a merged cell counts once)
     QString text = QString("Tiles: %1 identical, %2 very similar, %3 similar (yellow), %4 without fitting tile (red)")
             .arg(exact).arg(good).arg(rough).arg(poor);
     if (manual > 0) text += QString(", %1 chosen by hand").arg(manual);
-    text += QString(", %1 with different passability (blue). Click a tile on the right to replace it.").arg(passage);
+    text += QString(", %1 with different passability (blue).").arg(passage);
+    if (merged > 0) text += QString(" %1 cells with several layers became one tile.").arg(merged);
+    text += " Click a tile on the right to replace it.";
     this->ui->label_result->setText(text);
     this->ui->button_add_missing->setEnabled(poor > 0);
+    this->store_adjustment();
+}
+
+void ImportDialog::store_adjustment()
+{
+    if (!this->adjusted && this->overrides.isEmpty() && this->merge_overrides.isEmpty()) return;
+    Adjustment a;
+    a.adjusted = this->adjusted;
+    a.mapping = this->mapping;
+    a.scores = this->scores;
+    a.overrides = this->overrides;
+    a.merges = this->merges;
+    a.merge_scores = this->merge_scores;
+    a.merge_overrides = this->merge_overrides;
+    this->adjustments.insert(adjustment_key(this->id, this->target_tileset_id()), a);
+    this->update_marks();
+}
+
+bool ImportDialog::restore_adjustment()
+{
+    QString key = adjustment_key(this->id, this->target_tileset_id());
+    if (this->map.isEmpty() || !this->adjustments.contains(key)) return false;
+    const Adjustment &a = this->adjustments[key];
+    this->adjusted = a.adjusted;
+    this->mapping = a.mapping;
+    this->scores = a.scores;
+    this->overrides = a.overrides;
+    this->merges = a.merges;
+    this->merge_scores = a.merge_scores;
+    this->merge_overrides = a.merge_overrides;
+    this->rebuild_adjusted();
+    return true;
+}
+
+QHash<int,int> ImportDialog::stored_tile_mapping(int map_id, int tileset_id) const
+{
+    QHash<int,int> result;
+    QString key = adjustment_key(map_id, tileset_id);
+    if (!this->adjustments.contains(key)) return result;
+    const Adjustment &a = this->adjustments[key];
+    if (a.adjusted) result = a.mapping;
+    for (auto it = a.overrides.constBegin(); it != a.overrides.constEnd(); ++it)
+        result.insert(it.key(), it.value()); //manual corrections win
+    return result;
+}
+
+QHash<QString,int> ImportDialog::stored_merges(int map_id, int tileset_id) const
+{
+    QHash<QString,int> result;
+    QString key = adjustment_key(map_id, tileset_id);
+    if (!this->adjustments.contains(key)) return result;
+    const Adjustment &a = this->adjustments[key];
+    QSet<QString> keys(a.merges.keyBegin(), a.merges.keyEnd());
+    for (auto it = a.merge_overrides.constBegin(); it != a.merge_overrides.constEnd(); ++it) keys.insert(it.key());
+    for (const QString &k : keys)
+    {
+        int target = merge_target(a.adjusted, a.merges, a.merge_overrides, a.overrides, k);
+        if (target >= 0) result.insert(k, target);
+    }
+    return result;
+}
+
+void ImportDialog::update_marks()
+{
+    QString tileset = db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString();
+    for (auto it = this->id_map.constBegin(); it != this->id_map.constEnd(); ++it)
+    {
+        bool stored = this->adjustments.contains(adjustment_key(it.key(), this->target_tileset_id()));
+        QFont font = it.value()->font(0);
+        font.setBold(stored);
+        it.value()->setFont(0, font);
+        it.value()->setToolTip(0, stored ? QString("Adjusted to the tileset \"%1\"").arg(tileset) : QString());
+    }
+}
+
+static QHash<QString,int> to_string_hash(const QJsonObject &o)
+{
+    QHash<QString,int> result;
+    for (auto it = o.constBegin(); it != o.constEnd(); ++it)
+        result.insert(it.key(), it.value().toInt());
+    return result;
 }
 
 void ImportDialog::on_button_adjust_clicked()
@@ -457,9 +617,26 @@ void ImportDialog::on_button_adjust_clicked()
     this->ui->label_result->setText("Comparing tiles ...");
     int map_id = this->id;
     int tileset_id = this->target_tileset_id();
-    connect(compare, &TilesetCompare::has_result, this, [=](QJsonObject mapping, QJsonObject scores)
+    connect(compare, &TilesetCompare::has_result, this, [=](QJsonObject mapping, QJsonObject scores,
+                                                           QJsonObject merges, QJsonObject merge_scores)
     {
-        if (map_id != this->id || tileset_id != this->target_tileset_id()) return; //selection changed meanwhile
+        if (map_id != this->id || tileset_id != this->target_tileset_id())
+        {
+            //selection changed meanwhile: store the result for that map, it is shown when it is chosen again
+            Adjustment a = this->adjustments.value(adjustment_key(map_id, tileset_id));
+            a.adjusted = true;
+            a.mapping.clear();
+            a.scores.clear();
+            for (auto it = mapping.constBegin(); it != mapping.constEnd(); ++it)
+                a.mapping.insert(it.key().toInt(), it.value().toInt());
+            for (auto it = scores.constBegin(); it != scores.constEnd(); ++it)
+                a.scores.insert(it.key().toInt(), it.value().toInt());
+            a.merges = to_string_hash(merges);
+            a.merge_scores = to_string_hash(merge_scores);
+            this->adjustments.insert(adjustment_key(map_id, tileset_id), a);
+            this->update_marks();
+            return;
+        }
 
         this->mapping.clear();
         this->scores.clear();
@@ -467,6 +644,8 @@ void ImportDialog::on_button_adjust_clicked()
             this->mapping.insert(it.key().toInt(), it.value().toInt());
         for (auto it = scores.constBegin(); it != scores.constEnd(); ++it)
             this->scores.insert(it.key().toInt(), it.value().toInt());
+        this->merges = to_string_hash(merges);
+        this->merge_scores = to_string_hash(merge_scores);
         this->adjusted = true; //manual corrections are kept
         this->rebuild_adjusted();
         this->display_maps();
@@ -507,6 +686,19 @@ QImage ImportDialog::source_tile_image(int id)
     return autotiles.copy(32 * (id % 8), 32 * (id / 8), 32, 32);
 }
 
+QImage ImportDialog::source_cell_image(const QString &key)
+{
+    int layers[3];
+    QImage img(32, 32, QImage::Format_ARGB32);
+    img.fill(Qt::transparent);
+    if (!TilesetCompare::parse_stack_key(key, layers)) return img;
+    QPainter painter(&img);
+    for (int z = 0; z < 3; z++)
+        if (layers[z] >= 48) painter.drawImage(0, 0, this->source_tile_image(layers[z]));
+    painter.end();
+    return img;
+}
+
 static QString score_text(int score)
 {
     if (score == 0) return "identical";
@@ -527,8 +719,11 @@ void ImportDialog::choose_replacement(int x, int y)
             layers.append(z);
     if (layers.isEmpty()) return;
 
-    //several layers: let the user choose, the worst one first
+    //several layers: let the user choose, the worst one first;
+    //or all layers as one tile (merged cell)
     int layer = layers.first();
+    QString key = this->cell_key(x, y);
+    int merge = this->effective_merge(key);
     if (layers.count() > 1)
     {
         std::sort(layers.begin(), layers.end(), [&](int a, int b){
@@ -536,6 +731,19 @@ void ImportDialog::choose_replacement(int x, int y)
                     > this->effective_score(values.at(x + y * width + b * width * height).toInt());
         });
         QMenu menu;
+        QAction *as_one = menu.addAction(QIcon(QPixmap::fromImage(this->source_cell_image(key))),
+                                         merge >= 0 ? QString("All layers as one tile %1 (%2)").arg(merge)
+                                                      .arg(this->merge_overrides.contains(key) ? QString("chosen by hand")
+                                                                                               : score_text(this->effective_merge_score(key)))
+                                                    : QString("All layers as one tile ..."));
+        as_one->setData(-1);
+        QAction *split = nullptr;
+        if (merge >= 0)
+        {
+            split = menu.addAction("Keep the layers (each layer its own tile)");
+            split->setData(-2);
+        }
+        menu.addSeparator();
         for (int z : layers)
         {
             int source_id = values.at(x + y * width + z * width * height).toInt();
@@ -547,7 +755,34 @@ void ImportDialog::choose_replacement(int x, int y)
         }
         QAction *chosen = menu.exec(QCursor::pos());
         if (chosen == nullptr) return;
-        layer = chosen->data().toInt();
+        if (chosen == split)
+        {
+            this->merge_overrides.insert(key, -1);
+            this->rebuild_adjusted();
+            this->display_maps();
+            return;
+        }
+        if (chosen == as_one)
+        {
+            int count = 0;
+            for (int cy = 0; cy < height; cy++)
+                for (int cx = 0; cx < width; cx++)
+                    if (this->cell_key(cx, cy) == key) count++;
+            QString info = QString("All layers of (%1,%2) as one tile, the same combination is on %3 cells.\n"
+                                   "Currently: %4.\n\nChoose the tile in tileset \"%5\".")
+                    .arg(x).arg(y).arg(count)
+                    .arg(merge < 0 ? QString("not merged") : this->merge_overrides.contains(key) ? QString("chosen by hand")
+                                                                                                : score_text(this->effective_merge_score(key)))
+                    .arg(db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString());
+            TilePickerDialog picker(db, this->target_tileset_id(), this->source_cell_image(key), info,
+                                    merge >= 0 ? merge : this->effective_id(values.at(x + y * width).toInt()), this);
+            if (picker.exec() != QDialog::Accepted || picker.selected_id() < 0) return;
+            this->merge_overrides.insert(key, picker.selected_id());
+            this->rebuild_adjusted();
+            this->display_maps();
+            return;
+        }
+        layer = chosen->data().toInt(); //a layer chosen by hand: the cell keeps its layers (merge_target)
     }
 
     int source_id = values.at(x + y * width + layer * width * height).toInt();
@@ -636,7 +871,7 @@ QString ImportDialog::add_missing_tiles(bool as_copy, int *added_tiles, int *add
     //what is missing
     QList<int> tiles;
     QList<int> groups;
-    for (int source_id : this->used_source_ids())
+    for (int source_id : this->used_source_ids(true))
     {
         if (this->overrides.contains(source_id) || this->effective_score(source_id) <= TilesetCompare::ROUGH) continue;
         if (source_id >= 0x180) tiles.append(source_id);
@@ -791,13 +1026,29 @@ void ImportDialog::on_button_add_missing_clicked()
 // import
 // ---------------------------------------------------------------------------
 
-//all tile ids of a map (cells and tile graphics of events) through a mapping
-static QJsonObject map_tiles(QJsonObject map, const QHash<int,int> &mapping)
+//all tile ids of a map (cells and tile graphics of events) through a mapping;
+//cells whose layer combination is in merges become that one tile on layer 1
+static QJsonObject map_tiles(QJsonObject map, const QHash<int,int> &mapping, const QHash<QString,int> &merges)
 {
     QJsonObject data = map.value("@data").toObject();
     QJsonArray values = data.value("values").toArray();
+    int size = data.value("x").toInt() * data.value("y").toInt();
+    QSet<int> merged;
+    if (!merges.isEmpty() && values.count() >= 3 * size)
+        for (int i = 0; i < size; i++)
+        {
+            int l[3], count = 0;
+            for (int z = 0; z < 3; z++) if ((l[z] = values.at(i + z * size).toInt()) >= 48) count++;
+            if (count < 2) continue;
+            QString key = TilesetCompare::stack_key(l[0], l[1], l[2]);
+            if (!merges.contains(key)) continue;
+            values[i] = merges.value(key);
+            values[i + size] = 0;
+            values[i + 2 * size] = 0;
+            merged << i << i + size << i + 2 * size;
+        }
     for (int i = 0; i < values.count(); i++)
-        if (values.at(i).toInt() >= 48) values[i] = mapping.value(values.at(i).toInt(), values.at(i).toInt());
+        if (!merged.contains(i) && values.at(i).toInt() >= 48) values[i] = mapping.value(values.at(i).toInt(), values.at(i).toInt());
     data.insert("values", values);
     map.insert("@data", data);
 
@@ -870,9 +1121,11 @@ bool ImportDialog::adjust_map(QJsonObject *map)
                            FileOpener(secondary_db->tileset_dir, tileset_orig.value("@tileset_name").toString()).get_image(),
                            this->get_autotiles_image(db, tileset_new), this->get_autotiles_image(secondary_db, tileset_orig), *map);
     QHash<int,int> mapping;
-    connect(&compare, &TilesetCompare::has_result, this, [&mapping](QJsonObject result, QJsonObject) {
+    QHash<QString,int> merges;
+    connect(&compare, &TilesetCompare::has_result, this, [&mapping, &merges](QJsonObject result, QJsonObject, QJsonObject merge_result, QJsonObject) {
         for (auto it = result.constBegin(); it != result.constEnd(); ++it)
             mapping.insert(it.key().toInt(), it.value().toInt());
+        merges = to_string_hash(merge_result);
     });
     connect(&compare, SIGNAL(progress_start(int)), this->ui->progressBar, SLOT(setMaximum(int)));
     connect(&compare, SIGNAL(progress(int)), this->ui->progressBar, SLOT(setValue(int)));
@@ -883,7 +1136,7 @@ bool ImportDialog::adjust_map(QJsonObject *map)
     compare.wait();
     QCoreApplication::processEvents(); //queued result of the thread
 
-    *map = map_tiles(*map, mapping);
+    *map = map_tiles(*map, mapping, merges);
     map->insert("@tileset_id", this->target_tileset_id());
     return true;
 }
@@ -987,10 +1240,19 @@ QList<int> ImportDialog::import_maps(QList<ImportMap> maps, TilesetMode mode)
 
     QList<int> created;
     int transfers = 0;
+    int stored_used = 0;
     for (int k = 0; k < maps.count(); k++)
     {
         QJsonObject map = maps.at(k).map;
-        if (mode == TILESET_ADJUST)
+        if (mode == TILESET_ADJUST && this->adjustments.contains(adjustment_key(maps.at(k).source_id, this->target_tileset_id())))
+        {
+            //adjusted in this dialog before, with the manual corrections
+            map = map_tiles(map, this->stored_tile_mapping(maps.at(k).source_id, this->target_tileset_id()),
+                            this->stored_merges(maps.at(k).source_id, this->target_tileset_id()));
+            map.insert("@tileset_id", this->target_tileset_id());
+            stored_used++;
+        }
+        else if (mode == TILESET_ADJUST)
         {
             this->ui->label_result->setText(QString("Adjusting map %1 of %2 to the tileset ...").arg(k + 1).arg(maps.count()));
             QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
@@ -1031,6 +1293,7 @@ QList<int> ImportDialog::import_maps(QList<ImportMap> maps, TilesetMode mode)
                                         : QString("Imported %1 maps as %2.").arg(created.count()).arg(ids.join(", "));
     if (transfers > 0) text += QString(" %1 transfers changed to the new map ids.").arg(transfers);
     if (!new_tileset_ids.isEmpty()) text += QString(" %1 tilesets added.").arg(new_tileset_ids.count());
+    if (stored_used > 0) text += QString(" %1 map(s) with their stored adjustment.").arg(stored_used);
     this->ui->label_result->setText(text);
     this->ui->progressBar->setValue(0);
 
@@ -1049,7 +1312,7 @@ QList<int> ImportDialog::import_maps(QList<ImportMap> maps, TilesetMode mode)
 void ImportDialog::on_button_import_clicked()
 {
     if (secondary_db == 0 || this->map.isEmpty()) return;
-    if (!this->adjusted && this->overrides.isEmpty())
+    if (!this->adjusted && this->overrides.isEmpty() && this->merge_overrides.isEmpty())
     {
         if (QMessageBox::question(this, "Import Map", "The map has not been adjusted to the selected tileset (Adjust Tileset). "
                                   "Import it with the original tile ids anyway?") != QMessageBox::Yes)
@@ -1073,12 +1336,15 @@ void ImportDialog::on_button_import_checked_clicked()
     if (secondary_db == 0 || ids.isEmpty()) return;
 
     QString tileset = db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString();
+    int stored = 0;
+    for (int id : ids) if (this->adjustments.contains(adjustment_key(id, this->target_tileset_id()))) stored++;
     QMessageBox box(QMessageBox::Question, "Import Checked Maps",
         QString("Import %1 maps. Transfers between them are changed to the new map ids, "
                 "the hierarchy among them is kept.\n\n"
-                "Adjust: each map is converted to the tileset \"%2\" (like Adjust Tileset, without manual corrections).\n"
+                "Adjust: each map is converted to the tileset \"%2\". %3 of them were adjusted here before (bold), "
+                "they keep that result with the manual corrections, the others are adjusted automatically.\n"
                 "Copy Tilesets: the maps keep their tiles, their tilesets are copied from the other project "
-                "(each tileset once).").arg(ids.count()).arg(tileset),
+                "(each tileset once).").arg(ids.count()).arg(tileset).arg(stored),
         QMessageBox::Cancel, this);
     QPushButton *adjust = box.addButton("Adjust to \"" + tileset + "\"", QMessageBox::AcceptRole);
     QPushButton *copy = box.addButton("Copy Tilesets", QMessageBox::AcceptRole);
