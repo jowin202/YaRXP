@@ -48,6 +48,7 @@ public slots:
     void on_actionLayer3_triggered();
     void on_actionEvents_triggered();
     void on_actionOpen_triggered();
+    void on_actionClose_Project_triggered();
     void on_actionPen_triggered();
     void on_actionSelect_triggered();
     void on_actionCut_triggered();
@@ -116,6 +117,7 @@ private slots:
 private:
     bool save_project(); //shows an error message on failure
     bool maybe_save(); //asks to save, returns false if the user cancelled (or saving failed)
+    void close_project_windows(); //editors and dialogs of the open project
     bool extract_rgssad(QString archive, QString output_dir);
     void update_window_title();
 

@@ -19,6 +19,16 @@ TilesetView::TilesetView(QWidget *parent) : QGraphicsView(parent)
 
 }
 
+void TilesetView::clear_tileset()
+{
+    this->current_id = -1;
+    this->scene()->clear();
+    this->rectangle = 0; //deleted by clear()
+    this->clicked = false;
+    this->press_valid = false;
+    this->scene()->setSceneRect(0, 0, 0, 0);
+}
+
 void TilesetView::set_tileset(int id)
 {
     this->current_id = id;

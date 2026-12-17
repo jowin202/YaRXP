@@ -57,6 +57,7 @@ private slots:
     void on_button_adjust_clicked();
     void on_button_import_w_tileset_clicked();
     void on_button_add_missing_clicked();
+    void on_button_import_checked_clicked();
 
 private:
     int target_tileset_id();
@@ -71,9 +72,23 @@ private:
     void choose_replacement(int x, int y);
     QString add_missing_tiles(bool as_copy, int *added_tiles, int *added_autotiles, QStringList *skipped);
 
-    //checks the events, asks the user; false = cancelled
-    bool confirm_events(QJsonObject *map_to_import);
-    void create_map(QJsonObject map_to_import);
+    //a map of the other project to import
+    struct ImportMap
+    {
+        int source_id;
+        QJsonObject map;
+    };
+    enum TilesetMode {
+        TILESET_KEEP,   //the maps already use a tileset of this project
+        TILESET_COPY,   //copy the tilesets (and their graphics) of the other project
+        TILESET_ADJUST  //convert each map to the selected tileset (Adjust Tileset without corrections)
+    };
+    //imports the maps together: new ids, transfers between them and the hierarchy are kept,
+    //missing files are copied after asking. Returns the new ids (empty: cancelled or failed).
+    QList<int> import_maps(QList<ImportMap> maps, TilesetMode mode);
+    bool adjust_map(QJsonObject *map); //TILESET_ADJUST for one map, waits for the result
+    QList<int> checked_map_ids() const;
+    void update_checked_button();
 
     Ui::ImportDialog *ui;
     RPGDB *db;

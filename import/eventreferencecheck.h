@@ -7,8 +7,20 @@
 #include <QJsonArray>
 #include <QMap>
 #include <QSet>
+#include <QHash>
+#include <QList>
 
 class RPGDB;
+
+//a graphic or audio file a map needs, which is missing in this project
+struct ImportFile
+{
+    QString source_path; //file in the other project
+    QString target_dir;  //folder in this project
+    QString name;        //name as written in the data (without extension)
+    bool graphic = true; //false: audio
+    QString places;      //where it is used
+};
 
 /*
  * EventReferenceCheck – finds everything a map from another project refers to
@@ -24,6 +36,13 @@ public:
     EventReferenceCheck(RPGDB *source, RPGDB *target);
 
     void check_map(QJsonObject map);
+    //ids (of the other project) imported together: transfers between them are fine
+    void set_imported_maps(QSet<int> source_ids) { this->imported_maps = source_ids; }
+
+    QList<ImportFile> missing() const;
+
+    //renames graphic references of a map: key = target_dir + "\n" + old name, value = new name
+    static void rename_graphics(QJsonObject *map, RPGDB *target, const QHash<QString,QString> &renames);
 
     bool has_issues() const { return !this->issues.isEmpty() || !this->missing_files.isEmpty(); }
     QString summary() const;  //one line per kind of problem
@@ -54,6 +73,9 @@ private:
     //source path -> target directory
     QMap<QString, QString> missing_files;
     QMap<QString, QSet<QString>> missing_file_places;
+    QMap<QString, QString> missing_file_names; //source path -> name as referenced
+    QSet<QString> missing_audio;               //source paths of audio files
+    QSet<int> imported_maps;
 };
 
 #endif // EVENTREFERENCECHECK_H

@@ -90,10 +90,7 @@ void MainWindow::open_project(QString project_path)
         return;
 
     //editors and dialogs of the old project would write their data into the new one
-    const QWidgetList windows = QApplication::topLevelWidgets();
-    for (QWidget *window : windows)
-        if (window != this && window->isVisible())
-            window->close();
+    this->close_project_windows();
 
     //the map view holds pointers into the old project
     this->ui->mapView->close_map(true);
@@ -181,6 +178,36 @@ void MainWindow::on_actionEvents_triggered()
     this->ui->actionPen->setChecked(false);
     this->ui->actionSelect->setChecked(false);
     this->ui->mapView->set_mode(MapView::EVENT);
+}
+
+void MainWindow::close_project_windows()
+{
+    const QWidgetList windows = QApplication::topLevelWidgets();
+    for (QWidget *window : windows)
+        if (window != this && window->isVisible())
+            window->close();
+}
+
+void MainWindow::on_actionClose_Project_triggered()
+{
+    if (this->db.project_dir.isEmpty())
+        return;
+
+    //pending AI changes first, the PBS editor asks about its own changes
+    if (this->json_dialog)
+        this->json_dialog->close();
+    if (this->pbs_editor && !this->pbs_editor->close())
+        return;
+    if (!this->maybe_save())
+        return;
+
+    this->close_project_windows();
+    this->ui->mapView->close_map(true);
+    this->ui->map_tree_widget->clear_maps();
+    this->ui->tilesetView->clear_tileset();
+    this->db.close_project(); //drops all data of the project
+    this->ui->statusbar->clearMessage();
+    this->update_window_title();
 }
 
 void MainWindow::on_actionOpen_triggered()

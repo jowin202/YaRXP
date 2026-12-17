@@ -117,6 +117,12 @@ void MapTreeWidget::restore_order_and_parent(QTreeWidgetItem *item, int *current
     }
 }
 
+void MapTreeWidget::clear_maps()
+{
+    this->id_map.clear();
+    this->clear();
+}
+
 void MapTreeWidget::list_maps()
 {
     int scroll = this->verticalScrollBar()->value();

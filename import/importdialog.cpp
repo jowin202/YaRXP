@@ -12,12 +12,15 @@
 #include "tilesetcompare.h"
 #include "tilepickerdialog.h"
 #include "eventreferencecheck.h"
+#include "importfilesdialog.h"
 
 #include <QMenu>
 #include <QMouseEvent>
 #include <QCheckBox>
 #include <QCryptographicHash>
 #include <QShortcut>
+#include <QEventLoop>
+#include <QPushButton>
 
 ImportDialog::ImportDialog(RPGDB *db, QWidget *parent) :
     QWidget(parent),
@@ -47,6 +50,10 @@ ImportDialog::ImportDialog(RPGDB *db, QWidget *parent) :
 
     //click on the converted map -> choose a replacement tile
     this->ui->label_after->installEventFilter(this);
+
+    connect(this->ui->treeWidget, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *, int column) {
+        if (column == 0) this->update_checked_button();
+    });
 }
 
 ImportDialog::~ImportDialog()
@@ -73,8 +80,8 @@ void ImportDialog::list_maps()
         columns << QString::number(toplevel_maps.at(i).toObject().value("@order").toInt()).rightJustified(3,'0');
         columns << QString::number(toplevel_maps.at(i).toObject().value("id").toInt());
         QTreeWidgetItem *item = new QTreeWidgetItem(columns);
-        //item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        //item->setCheckState(0, Qt::Unchecked);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(0, Qt::Unchecked);
         this->ui->treeWidget->addTopLevelItem(item);
         this->id_map.insert(toplevel_maps.at(i).toObject().value("id").toInt(), item);
         this->ui->treeWidget->expandItem(item);
@@ -99,8 +106,8 @@ void ImportDialog::list_maps()
                 columns << QString::number(non_toplevel_maps.at(i).toObject().value("@order").toInt()).rightJustified(3,'0');
                 columns << QString::number(non_toplevel_maps.at(i).toObject().value("id").toInt());
                 QTreeWidgetItem *item = new QTreeWidgetItem(columns);
-                //item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-                //item->setCheckState(0, Qt::Unchecked);
+                item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+                item->setCheckState(0, Qt::Unchecked);
                 this->id_map.value(non_toplevel_maps.at(i).toObject().value("@parent_id").toInt())->addChild(item);
                 this->id_map.insert(non_toplevel_maps.at(i).toObject().value("id").toInt(), item);
                 this->ui->treeWidget->expandItem(item);
@@ -120,6 +127,23 @@ void ImportDialog::list_maps()
     }
     this->ui->treeWidget->sortItems(1,Qt::SortOrder::AscendingOrder);
     this->ui->treeWidget->resizeColumnToContents(0);
+    this->update_checked_button();
+}
+
+QList<int> ImportDialog::checked_map_ids() const
+{
+    QList<int> ids; //tree order: parents before their children
+    for (QTreeWidgetItemIterator it(this->ui->treeWidget); *it; ++it)
+        if ((*it)->checkState(0) == Qt::Checked)
+            ids.append((*it)->text(2).toInt());
+    return ids;
+}
+
+void ImportDialog::update_checked_button()
+{
+    int n = this->checked_map_ids().count();
+    this->ui->button_import_checked->setEnabled(n > 0);
+    this->ui->button_import_checked->setText(n > 0 ? QString("Import %1 Checked Maps...").arg(n) : QString("Import Checked Maps..."));
 }
 
 void ImportDialog::display_maps()
@@ -767,55 +791,259 @@ void ImportDialog::on_button_add_missing_clicked()
 // import
 // ---------------------------------------------------------------------------
 
-bool ImportDialog::confirm_events(QJsonObject *map_to_import)
+//all tile ids of a map (cells and tile graphics of events) through a mapping
+static QJsonObject map_tiles(QJsonObject map, const QHash<int,int> &mapping)
 {
-    EventReferenceCheck check(secondary_db, db);
-    check.check_map(*map_to_import);
-    if (!check.has_issues()) return true;
+    QJsonObject data = map.value("@data").toObject();
+    QJsonArray values = data.value("values").toArray();
+    for (int i = 0; i < values.count(); i++)
+        if (values.at(i).toInt() >= 48) values[i] = mapping.value(values.at(i).toInt(), values.at(i).toInt());
+    data.insert("values", values);
+    map.insert("@data", data);
 
-    QMessageBox box(QMessageBox::Warning, "Import Map",
-                    "The events of this map refer to things that are different in this project:\n\n"
-                    + check.summary() + "\n\nSee details for the affected events.",
-                    QMessageBox::Cancel, this);
-    box.setDetailedText(check.details());
-    QCheckBox *copy_files = nullptr;
-    if (check.missing_file_count() > 0)
+    QJsonObject events = map.value("@events").toObject();
+    for (auto it = events.begin(); it != events.end(); ++it)
     {
-        copy_files = new QCheckBox(QString("Copy the %1 missing graphic/audio files").arg(check.missing_file_count()));
-        copy_files->setChecked(true);
-        box.setCheckBox(copy_files);
+        if (it.key() == "RXClass") continue;
+        QJsonObject event = it.value().toObject();
+        QJsonArray pages = event.value("@pages").toArray();
+        for (int p = 0; p < pages.count(); p++)
+        {
+            QJsonObject page = pages.at(p).toObject();
+            QJsonObject graphic = page.value("@graphic").toObject();
+            int id = graphic.value("@tile_id").toInt();
+            if (id < 0x180) continue;
+            graphic.insert("@tile_id", mapping.value(id, id));
+            page.insert("@graphic", graphic);
+            pages[p] = page;
+        }
+        event.insert("@pages", pages);
+        it.value() = event;
     }
-    QPushButton *import = box.addButton("Import", QMessageBox::AcceptRole);
-    QPushButton *without_events = box.addButton("Import without Events", QMessageBox::AcceptRole);
-    box.exec();
+    map.insert("@events", events);
+    return map;
+}
 
-    if (box.clickedButton() == without_events)
+//transfer player commands with a fixed map: old id -> new id
+static int remap_transfers(QJsonObject *map, const QHash<int,int> &ids)
+{
+    int count = 0;
+    QJsonObject events = map->value("@events").toObject();
+    for (auto it = events.begin(); it != events.end(); ++it)
     {
-        QJsonObject events;
-        events.insert("RXClass", "dictionary");
-        map_to_import->insert("@events", events);
-        return true;
+        if (it.key() == "RXClass") continue;
+        QJsonObject event = it.value().toObject();
+        QJsonArray pages = event.value("@pages").toArray();
+        for (int pi = 0; pi < pages.count(); pi++)
+        {
+            QJsonObject page = pages.at(pi).toObject();
+            QJsonArray list = page.value("@list").toArray();
+            for (int i = 0; i < list.count(); i++)
+            {
+                QJsonObject cmd = list.at(i).toObject();
+                if (cmd.value("@code").toInt() != 201) continue;
+                QJsonArray p = cmd.value("@parameters").toArray();
+                if (p.at(0).toInt() != 0 || !ids.contains(p.at(1).toInt())) continue; //by variables or to another map
+                p[1] = ids.value(p.at(1).toInt());
+                cmd.insert("@parameters", p);
+                list[i] = cmd;
+                count++;
+            }
+            page.insert("@list", list);
+            pages[pi] = page;
+        }
+        event.insert("@pages", pages);
+        it.value() = event;
     }
-    if (box.clickedButton() != import) return false;
+    map->insert("@events", events);
+    return count;
+}
 
-    if (copy_files != nullptr && copy_files->isChecked())
-    {
-        QStringList errors;
-        check.copy_missing_files(&errors);
-        if (!errors.isEmpty())
-            QMessageBox::warning(this, "Import Map", errors.join("\n"));
-    }
+bool ImportDialog::adjust_map(QJsonObject *map)
+{
+    QJsonObject tileset_orig = secondary_db->get_tileset_by_id(map->value("@tileset_id").toInt());
+    QJsonObject tileset_new = db->get_tileset_by_id(this->target_tileset_id());
+    if (tileset_orig.value("RXClass").toString() != "RPG::Tileset" || tileset_new.value("RXClass").toString() != "RPG::Tileset")
+        return false;
+
+    TilesetCompare compare(FileOpener(db->tileset_dir, tileset_new.value("@tileset_name").toString()).get_image(),
+                           FileOpener(secondary_db->tileset_dir, tileset_orig.value("@tileset_name").toString()).get_image(),
+                           this->get_autotiles_image(db, tileset_new), this->get_autotiles_image(secondary_db, tileset_orig), *map);
+    QHash<int,int> mapping;
+    connect(&compare, &TilesetCompare::has_result, this, [&mapping](QJsonObject result, QJsonObject) {
+        for (auto it = result.constBegin(); it != result.constEnd(); ++it)
+            mapping.insert(it.key().toInt(), it.value().toInt());
+    });
+    connect(&compare, SIGNAL(progress_start(int)), this->ui->progressBar, SLOT(setMaximum(int)));
+    connect(&compare, SIGNAL(progress(int)), this->ui->progressBar, SLOT(setValue(int)));
+    QEventLoop loop;
+    connect(&compare, &QThread::finished, &loop, &QEventLoop::quit);
+    compare.start();
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+    compare.wait();
+    QCoreApplication::processEvents(); //queued result of the thread
+
+    *map = map_tiles(*map, mapping);
+    map->insert("@tileset_id", this->target_tileset_id());
     return true;
 }
 
-void ImportDialog::create_map(QJsonObject map_to_import)
+QList<int> ImportDialog::import_maps(QList<ImportMap> maps, TilesetMode mode)
 {
+    if (secondary_db == 0 || maps.isEmpty()) return {};
+
+    //new ids: the lowest free ones
+    QJsonObject infos = db->get_mapinfos()->object();
+    QHash<int,int> new_ids;
+    int next = 1;
+    for (const ImportMap &m : maps)
+    {
+        while (next <= 999 && infos.contains(QString::number(next))) next++;
+        if (next > 999)
+        {
+            QMessageBox::critical(this, "Import Maps", "There are not enough free map ids (at most 999 maps).");
+            return {};
+        }
+        new_ids.insert(m.source_id, next++);
+    }
+
+    //tilesets to copy, with their graphics
+    QList<ImportFile> tileset_files;
+    QMap<int, QJsonObject> tilesets; //source tileset id -> tileset
+    if (mode == TILESET_COPY)
+    {
+        QSet<QString> listed;
+        for (const ImportMap &m : maps)
+        {
+            int id = m.map.value("@tileset_id").toInt();
+            if (tilesets.contains(id)) continue;
+            QJsonObject tileset = secondary_db->get_tileset_by_id(id);
+            tilesets.insert(id, tileset);
+            QString where = QString("Tileset %1 %2").arg(id, 3, 10, QChar('0')).arg(tileset.value("@name").toString());
+            auto add = [&](QString source_dir, QString target_dir, QString name) {
+                if (name.isEmpty()) return;
+                QString path = FileOpener(source_dir, name).get_image_path();
+                if (path.isEmpty() || listed.contains(path)) return;
+                listed.insert(path);
+                tileset_files.append(ImportFile{path, target_dir, name, true, where});
+            };
+            add(secondary_db->tileset_dir, db->tileset_dir, tileset.value("@tileset_name").toString());
+            for (const QJsonValue &a : tileset.value("@autotile_names").toArray())
+                add(secondary_db->autotiles_dir, db->autotiles_dir, a.toString());
+        }
+    }
+
+    //what the events refer to
+    EventReferenceCheck check(secondary_db, db);
+    QSet<int> source_ids;
+    for (const ImportMap &m : maps) source_ids.insert(m.source_id);
+    check.set_imported_maps(source_ids);
+    for (const ImportMap &m : maps) check.check_map(m.map);
+
+    QList<ImportFile> files = tileset_files + check.missing();
+    QHash<QString,QString> renames;
+    bool with_events = true;
+    if (check.has_issues() || !files.isEmpty() || maps.count() > 1)
+    {
+        QString summary = maps.count() == 1 ? QString("Import map \"%1\".").arg(secondary_db->get_mapinfos()->object().value(QString::number(maps.first().source_id)).toObject().value("@name").toString())
+                                            : QString("Import %1 maps. Transfers between them get the new map ids.").arg(maps.count());
+        if (check.has_issues())
+            summary += "\n\nThe events refer to things that are different in this project:\n" + check.summary();
+        ImportFilesDialog dialog(summary, check.has_issues() ? check.details() : QString(), files, this);
+        if (dialog.exec() != QDialog::Accepted) return {};
+        with_events = dialog.import_events();
+        QStringList errors;
+        renames = dialog.copy_files(&errors);
+        if (!errors.isEmpty())
+            QMessageBox::warning(this, "Import Maps", errors.join("\n"));
+    }
+
+    //tilesets: with the names of the copied graphics
+    QHash<int,int> new_tileset_ids;
+    for (auto it = tilesets.begin(); it != tilesets.end(); ++it)
+    {
+        QJsonObject tileset = it.value();
+        QString key = db->tileset_dir + "\n" + tileset.value("@tileset_name").toString();
+        if (renames.contains(key)) tileset.insert("@tileset_name", renames.value(key));
+        QJsonArray autotiles = tileset.value("@autotile_names").toArray();
+        for (int i = 0; i < autotiles.count(); i++)
+        {
+            QString akey = db->autotiles_dir + "\n" + autotiles.at(i).toString();
+            if (renames.contains(akey)) autotiles[i] = renames.value(akey);
+        }
+        tileset.insert("@autotile_names", autotiles);
+        int new_id = db->add_tileset(tileset);
+        tileset.insert("@id", new_id);
+        db->set_tileset(new_id, tileset);
+        new_tileset_ids.insert(it.key(), new_id);
+    }
+
+    //create the maps
     RPGMapInfoController mic(db);
-    int new_id = mic.get_lowest_available_id();
-    mic.create_map_from_object(new_id, map_to_import);
-    mic.set_name(new_id, this->ui->treeWidget->currentItem() ? this->ui->treeWidget->currentItem()->text(0) : QString("Imported"));
-    this->ui->label_result->setText(QString("Imported as map %1.").arg(new_id));
+    QJsonObject source_infos = secondary_db->get_mapinfos()->object();
+    int order = 0;
+    for (const QString &key : infos.keys())
+        if (key != "RXClass") order = qMax(order, infos.value(key).toObject().value("@order").toInt());
+
+    QList<int> created;
+    int transfers = 0;
+    for (int k = 0; k < maps.count(); k++)
+    {
+        QJsonObject map = maps.at(k).map;
+        if (mode == TILESET_ADJUST)
+        {
+            this->ui->label_result->setText(QString("Adjusting map %1 of %2 to the tileset ...").arg(k + 1).arg(maps.count()));
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+            if (!this->adjust_map(&map))
+                map.insert("@tileset_id", this->target_tileset_id());
+        }
+        if (mode == TILESET_COPY)
+            map.insert("@tileset_id", new_tileset_ids.value(map.value("@tileset_id").toInt()));
+
+        if (with_events)
+        {
+            EventReferenceCheck::rename_graphics(&map, db, renames);
+            transfers += remap_transfers(&map, new_ids);
+        }
+        else
+        {
+            QJsonObject events;
+            events.insert("RXClass", "dictionary");
+            map.insert("@events", events);
+        }
+
+        int source_id = maps.at(k).source_id;
+        int id = new_ids.value(source_id);
+        if (!mic.create_map_from_object(id, map))
+            continue;
+        QJsonObject info = source_infos.value(QString::number(source_id)).toObject();
+        mic.set_name(id, info.value("@name").toString());
+        int source_parent = info.value("@parent_id").toInt();
+        mic.set_parent(id, new_ids.value(source_parent, 0)); //parent imported too: keep the hierarchy
+        mic.set_order(id, ++order);
+        mic.set_expanded(id, info.value("@expanded").toBool());
+        created.append(id);
+    }
+
+    QStringList ids;
+    for (int id : created) ids.append(QString::number(id));
+    QString text = created.count() == 1 ? QString("Imported as map %1.").arg(created.first())
+                                        : QString("Imported %1 maps as %2.").arg(created.count()).arg(ids.join(", "));
+    if (transfers > 0) text += QString(" %1 transfers changed to the new map ids.").arg(transfers);
+    if (!new_tileset_ids.isEmpty()) text += QString(" %1 tilesets added.").arg(new_tileset_ids.count());
+    this->ui->label_result->setText(text);
+    this->ui->progressBar->setValue(0);
+
+    if (!new_tileset_ids.isEmpty())
+    {
+        //the new tilesets can be chosen for further imports
+        QSignalBlocker blocker(this->ui->combo_tileset);
+        int current = this->target_tileset_id();
+        db->fill_combo(this->ui->combo_tileset, RPGDB::TILESETS, true, 3);
+        this->ui->combo_tileset->setCurrentIndex(this->ui->combo_tileset->findData(current));
+    }
     emit finished();
+    return created;
 }
 
 void ImportDialog::on_button_import_clicked()
@@ -830,39 +1058,40 @@ void ImportDialog::on_button_import_clicked()
 
     QJsonObject map_to_import = this->adjusted_map;
     map_to_import.insert("@tileset_id", this->target_tileset_id());
-    if (!this->confirm_events(&map_to_import)) return;
-    this->create_map(map_to_import);
+    this->import_maps({ImportMap{this->id, map_to_import}}, TILESET_KEEP);
 }
 
 void ImportDialog::on_button_import_w_tileset_clicked()
 {
     if (secondary_db == 0 || this->map.isEmpty()) return;
-    int res = QMessageBox::question(this, "Import Tileset Graphic Files", "Do you want to import the graphic files of the other project?");
-    if (res != QMessageBox::Yes) return;
+    this->import_maps({ImportMap{this->id, this->map}}, TILESET_COPY);
+}
 
-    QJsonObject map_to_import = this->map;
-    if (!this->confirm_events(&map_to_import)) return;
+void ImportDialog::on_button_import_checked_clicked()
+{
+    QList<int> ids = this->checked_map_ids();
+    if (secondary_db == 0 || ids.isEmpty()) return;
 
-    QJsonObject tileset = secondary_db->get_tileset_by_id(map.value("@tileset_id").toInt());
-    int new_tileset_id = db->add_tileset(tileset);
-    tileset.insert("@id", new_tileset_id);
-    db->set_tileset(new_tileset_id, tileset);
-    map_to_import.insert("@tileset_id", new_tileset_id);
+    QString tileset = db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString();
+    QMessageBox box(QMessageBox::Question, "Import Checked Maps",
+        QString("Import %1 maps. Transfers between them are changed to the new map ids, "
+                "the hierarchy among them is kept.\n\n"
+                "Adjust: each map is converted to the tileset \"%2\" (like Adjust Tileset, without manual corrections).\n"
+                "Copy Tilesets: the maps keep their tiles, their tilesets are copied from the other project "
+                "(each tileset once).").arg(ids.count()).arg(tileset),
+        QMessageBox::Cancel, this);
+    QPushButton *adjust = box.addButton("Adjust to \"" + tileset + "\"", QMessageBox::AcceptRole);
+    QPushButton *copy = box.addButton("Copy Tilesets", QMessageBox::AcceptRole);
+    box.exec();
+    if (box.clickedButton() != adjust && box.clickedButton() != copy) return;
 
-    QFile file(FileOpener(secondary_db->tileset_dir, tileset.value("@tileset_name").toString()).get_image_path());
-    file.copy(db->tileset_dir + QFileInfo(file.fileName()).fileName());
+    QList<ImportMap> maps;
+    for (int id : ids)
+        if (secondary_db->get_mapfile_by_id(id) != nullptr)
+            maps.append(ImportMap{id, secondary_db->get_mapfile_by_id(id)->object()});
 
-    for (int i = 0; i < 7; i++)
-    {
-        QFile file(FileOpener(secondary_db->autotiles_dir, tileset.value("@autotile_names").toArray().at(i).toString()).get_image_path());
-        file.copy(db->autotiles_dir + QFileInfo(file.fileName()).fileName());
-    }
-
-    //the new tileset can be chosen for further imports
-    QSignalBlocker blocker(this->ui->combo_tileset);
-    int current = this->target_tileset_id();
-    db->fill_combo(this->ui->combo_tileset, RPGDB::TILESETS, true, 3);
-    this->ui->combo_tileset->setCurrentIndex(this->ui->combo_tileset->findData(current));
-
-    this->create_map(map_to_import);
+    QList<int> created = this->import_maps(maps, box.clickedButton() == adjust ? TILESET_ADJUST : TILESET_COPY);
+    if (!created.isEmpty())
+        for (QTreeWidgetItemIterator it(this->ui->treeWidget); *it; ++it)
+            (*it)->setCheckState(0, Qt::Unchecked);
 }

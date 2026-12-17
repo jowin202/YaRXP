@@ -204,7 +204,17 @@ void RPGDB::close_project()
 {
     qDeleteAll(this->map_files);
     this->map_files.clear();
-    this->project_dir.clear();
+
+    //all data and paths of the project
+    for (QJsonDocument *doc : this->files)
+        *doc = QJsonDocument();
+    this->mapinfo_file = QJsonDocument();
+    this->saved_hash.clear();
+    for (QString *dir : {&project_dir, &data_dir, &audio_dir, &bgm_dir, &bgs_dir, &me_dir, &se_dir, &graphics_dir,
+                         &tileset_dir, &autotiles_dir, &character_dir, &battler_dir, &battleback_dir, &animations_dir,
+                         &icons_dir, &pictures_dir, &windowskins_dir, &transitions_dir, &panoramas_dir, &fogs_dir,
+                         &titles_dir, &gameovers_dir})
+        dir->clear();
 }
 
 RPGEditorController* RPGDB::prepare_data_editor()

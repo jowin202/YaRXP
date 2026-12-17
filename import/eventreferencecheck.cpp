@@ -18,6 +18,8 @@ void EventReferenceCheck::add_issue(const QString &category, const QString &text
     this->issues[category][text].insert(where);
 }
 
+static QString places(const QSet<QString> &set);
+
 static QString quoted(const QString &name)
 {
     return name.isEmpty() ? QString("(no name)") : "\"" + name + "\"";
@@ -65,6 +67,7 @@ void EventReferenceCheck::ref_variable(int id, const QString &where)
 void EventReferenceCheck::ref_map(int id, const QString &where)
 {
     if (id <= 0) return;
+    if (this->imported_maps.contains(id)) return; //imported together, the transfer gets the new id
     //map ids of two projects (almost) never mean the same map
     QString source_name = source->get_mapinfos()->object().value(QString::number(id)).toObject().value("@name").toString();
     QJsonObject target_info = target->get_mapinfos()->object().value(QString::number(id)).toObject();
@@ -83,6 +86,7 @@ void EventReferenceCheck::ref_image(const QString &source_dir, const QString &ta
     if (path.isEmpty()) return; //missing in both projects (e.g. RTP), nothing we can do
     this->missing_files.insert(path, target_dir);
     this->missing_file_places[path].insert(where);
+    this->missing_file_names.insert(path, name);
 }
 
 void EventReferenceCheck::ref_audio(const QString &source_dir, const QString &target_dir, const QJsonValue &audio, const QString &where)
@@ -94,6 +98,8 @@ void EventReferenceCheck::ref_audio(const QString &source_dir, const QString &ta
     if (path.isEmpty()) return;
     this->missing_files.insert(path, target_dir);
     this->missing_file_places[path].insert(where);
+    this->missing_file_names.insert(path, name);
+    this->missing_audio.insert(path);
 }
 
 void EventReferenceCheck::check_move_route(const QJsonObject &route, const QString &where)
@@ -217,6 +223,101 @@ static QString places(const QSet<QString> &set)
     if (list.count() > 8)
         return list.mid(0, 8).join(", ") + QString(", ... (%1 in total)").arg(list.count());
     return list.join(", ");
+}
+
+QList<ImportFile> EventReferenceCheck::missing() const
+{
+    QList<ImportFile> list;
+    for (auto it = this->missing_files.constBegin(); it != this->missing_files.constEnd(); ++it)
+    {
+        ImportFile f;
+        f.source_path = it.key();
+        f.target_dir = it.value();
+        f.name = this->missing_file_names.value(it.key());
+        f.graphic = !this->missing_audio.contains(it.key());
+        f.places = places(this->missing_file_places.value(it.key()));
+        list.append(f);
+    }
+    return list;
+}
+
+static void rename_in_route(QJsonObject *route, const QString &dir, const QHash<QString,QString> &renames)
+{
+    QJsonArray list = route->value("@list").toArray();
+    for (int i = 0; i < list.count(); i++)
+    {
+        QJsonObject cmd = list.at(i).toObject();
+        if (cmd.value("@code").toInt() != 41) continue; //change graphic
+        QJsonArray p = cmd.value("@parameters").toArray();
+        QString key = dir + "\n" + p.at(0).toString();
+        if (!renames.contains(key)) continue;
+        p[0] = renames.value(key);
+        cmd.insert("@parameters", p);
+        list[i] = cmd;
+    }
+    route->insert("@list", list);
+}
+
+void EventReferenceCheck::rename_graphics(QJsonObject *map, RPGDB *target, const QHash<QString,QString> &renames)
+{
+    if (renames.isEmpty()) return;
+    auto rename = [&](const QString &dir, QJsonValue value) -> QJsonValue {
+        QString key = dir + "\n" + value.toString();
+        return renames.contains(key) ? QJsonValue(renames.value(key)) : value;
+    };
+
+    QJsonObject events = map->value("@events").toObject();
+    for (auto it = events.begin(); it != events.end(); ++it)
+    {
+        if (it.key() == "RXClass") continue;
+        QJsonObject event = it.value().toObject();
+        QJsonArray pages = event.value("@pages").toArray();
+        for (int pi = 0; pi < pages.count(); pi++)
+        {
+            QJsonObject page = pages.at(pi).toObject();
+            QJsonObject graphic = page.value("@graphic").toObject();
+            graphic.insert("@character_name", rename(target->character_dir, graphic.value("@character_name")));
+            page.insert("@graphic", graphic);
+
+            QJsonObject route = page.value("@move_route").toObject();
+            rename_in_route(&route, target->character_dir, renames);
+            page.insert("@move_route", route);
+
+            QJsonArray list = page.value("@list").toArray();
+            for (int i = 0; i < list.count(); i++)
+            {
+                QJsonObject cmd = list.at(i).toObject();
+                QJsonArray p = cmd.value("@parameters").toArray();
+                switch (cmd.value("@code").toInt())
+                {
+                case 131: p[0] = rename(target->windowskins_dir, p.at(0)); break;
+                case 231: p[1] = rename(target->pictures_dir, p.at(1)); break;
+                case 322: p[1] = rename(target->character_dir, p.at(1)); p[3] = rename(target->battler_dir, p.at(3)); break;
+                case 209: { QJsonObject r = p.at(1).toObject(); rename_in_route(&r, target->character_dir, renames); p[1] = r; break; }
+                case 509: //shown lines of a move route: one move command each
+                {
+                    QJsonObject mc = p.at(0).toObject();
+                    if (mc.value("@code").toInt() == 41)
+                    {
+                        QJsonArray mp = mc.value("@parameters").toArray();
+                        mp[0] = rename(target->character_dir, mp.at(0));
+                        mc.insert("@parameters", mp);
+                        p[0] = mc;
+                    }
+                    break;
+                }
+                default: continue;
+                }
+                cmd.insert("@parameters", p);
+                list[i] = cmd;
+            }
+            page.insert("@list", list);
+            pages[pi] = page;
+        }
+        event.insert("@pages", pages);
+        it.value() = event;
+    }
+    map->insert("@events", events);
 }
 
 QString EventReferenceCheck::summary() const

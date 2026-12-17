@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>ImportFilesDialog</class>
+ <widget class="QDialog" name="ImportFilesDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>760</width>
+    <height>560</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Import Maps</string>
+  </property>
+  <layout class="QVBoxLayout" name="layout_main">
+   <item>
+    <widget class="QLabel" name="label_summary">
+     <property name="text">
+      <string/>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+     <property name="textInteractionFlags">
+      <set>Qt::TextSelectableByMouse</set>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_files_header">
+     <item>
+      <widget class="QLabel" name="label_files">
+       <property name="text">
+        <string>&lt;b&gt;Files to copy&lt;/b&gt; (missing in this project)</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_files">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_all">
+       <property name="text">
+        <string>All</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_none">
+       <property name="text">
+        <string>None</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QTreeWidget" name="tree_files">
+     <property name="rootIsDecorated">
+      <bool>false</bool>
+     </property>
+     <property name="alternatingRowColors">
+      <bool>true</bool>
+     </property>
+     <column>
+      <property name="text">
+       <string>File</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Folder</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Name here</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Used in</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <layout class="QFormLayout" name="layout_options">
+     <item row="0" column="0">
+      <widget class="QLabel" name="label_prefix">
+       <property name="text">
+        <string>Prefix for graphics:</string>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QLineEdit" name="line_prefix">
+       <property name="placeholderText">
+        <string>e.g. imported_ (empty: original names)</string>
+       </property>
+       <property name="toolTip">
+        <string>Copied graphics get this prefix, the imported events and tilesets refer to the new names.
+Audio files keep their names.</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <widget class="QCheckBox" name="check_events">
+       <property name="text">
+        <string>Import events</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QLabel" name="label_hint">
+     <property name="styleSheet">
+      <string>color: gray;</string>
+     </property>
+     <property name="text">
+      <string>Existing files are never overwritten: a file with the same name and other content gets a free name (name_2, ...). Unchecked files are not copied, their references stay as they are.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_buttons">
+     <item>
+      <widget class="QPushButton" name="button_details">
+       <property name="text">
+        <string>Details...</string>
+       </property>
+       <property name="toolTip">
+        <string>Everything the events refer to that is different in this project</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QDialogButtonBox" name="buttonBox">
+       <property name="standardButtons">
+        <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>ImportFilesDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>ImportFilesDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

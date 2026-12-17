@@ -22,6 +22,7 @@ public:
     void setDB(RPGDB *db) {this->db = db; }
 
     void set_tileset(int id);
+    void clear_tileset(); //no project open
 
 
     void mouseMoveEvent(QMouseEvent *event) override;

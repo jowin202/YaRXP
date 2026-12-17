@@ -162,6 +162,7 @@ SOURCES += \
     export/aiexporter.cpp \
     import/eventreferencecheck.cpp \
     import/importdialog.cpp \
+    import/importfilesdialog.cpp \
     import/importscreenshotdialog.cpp \
     import/screenshotmatcher.cpp \
     import/tilepickerdialog.cpp \
@@ -313,6 +314,7 @@ HEADERS += \
     export/aiexporter.h \
     import/eventreferencecheck.h \
     import/importdialog.h \
+    import/importfilesdialog.h \
     import/importscreenshotdialog.h \
     import/screenshotmatcher.h \
     import/tilepickerdialog.h \
@@ -421,6 +423,7 @@ FORMS += \
     events/eventpage.ui \
     events/commands/moveroutedialog.ui \
     import/importdialog.ui \
+    import/importfilesdialog.ui \
     import/importscreenshotdialog.ui \
     import/tilepickerdialog.ui \
     mainwindow.ui

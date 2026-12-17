@@ -38,6 +38,7 @@ public:
 
 public slots:
     void list_maps();
+    void clear_maps(); //no project open
     void clicked_at_item(QTreeWidgetItem *current_item);
     void prepare_context_menu(const QPoint & pos );
 
