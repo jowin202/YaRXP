@@ -1,5 +1,7 @@
 #include "maptreewidget.h"
 
+#include <QKeyEvent>
+
 #include "RXIO2/rpgdb.h"
 #include "RXIO2/rpgmapinfocontroller.h"
 
@@ -186,6 +188,28 @@ int MapTreeWidget::current_map_id()
     if (this->currentItem() == nullptr)
         return -1;
     return this->currentItem()->text(2).toInt();
+}
+
+void MapTreeWidget::keyPressEvent(QKeyEvent *event)
+{
+    //Left: close an opened map, otherwise jump to the parent map at once
+    //(Qt does not go to the parent with the macOS style, see SH_ItemView_ArrowKeysNavigateIntoChildren)
+    QTreeWidgetItem *item = this->currentItem();
+    //macOS sends arrow keys with KeypadModifier, ignore it
+    Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
+    if (event->key() == Qt::Key_Left && modifiers == Qt::NoModifier && item != nullptr)
+    {
+        if (item->isExpanded() && item->childCount() > 0)
+            item->setExpanded(false);
+        else if (item->parent() != nullptr)
+        {
+            this->setCurrentItem(item->parent());
+            this->scrollToItem(item->parent());
+        }
+        event->accept();
+        return;
+    }
+    QTreeWidget::keyPressEvent(event);
 }
 
 void MapTreeWidget::clicked_at_item(QTreeWidgetItem *current_item)

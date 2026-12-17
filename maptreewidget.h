@@ -62,6 +62,9 @@ public slots:
         }
     }
 
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
+
 signals:
     void on_map_selected(int);
     void map_about_to_be_deleted(int);
