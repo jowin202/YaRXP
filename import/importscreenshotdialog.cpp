@@ -42,7 +42,15 @@ ImportScreenshotDialog::ImportScreenshotDialog(RPGDB *db, QWidget *parent) :
         QSettings settings;
         settings.setValue("screenshot_tileset", this->tileset_id());
         this->load_tileset();
-        this->clear_result("Tileset changed: press Convert.");
+        //the grid is found by comparing with the tileset: with another tileset it can be another grid
+        //(e.g. 32 px with a tileset that does not fit, 16 px with the right one)
+        if (!this->screenshot.isNull() && !this->grid_by_hand)
+        {
+            this->clear_result("Tileset changed: detecting the grid again ...");
+            this->start(ScreenshotMatcher::DETECT);
+        }
+        else
+            this->clear_result("Tileset changed: press Convert.");
     });
 
     connect(this->ui->spin_tile_size, &QDoubleSpinBox::valueChanged, this, &ImportScreenshotDialog::grid_changed);
@@ -128,6 +136,7 @@ void ImportScreenshotDialog::on_button_browse_img_clicked()
     this->ui->button_detect->setEnabled(true);
     this->ui->button_convert->setEnabled(true);
 
+    this->grid_by_hand = false;
     this->clear_result("Detecting grid ...");
     this->update_screenshot_view();
     this->start(ScreenshotMatcher::DETECT);
@@ -136,6 +145,7 @@ void ImportScreenshotDialog::on_button_browse_img_clicked()
 void ImportScreenshotDialog::grid_changed()
 {
     if (this->screenshot.isNull()) return;
+    this->grid_by_hand = true;
     this->clear_result("Grid changed: press Convert.");
     this->update_screenshot_view();
 }
@@ -210,6 +220,7 @@ void ImportScreenshotDialog::start(int mode)
         this->ui->spin_tile_size->setValue(s);
         this->ui->spin_offset_x->setValue(ox);
         this->ui->spin_offset_y->setValue(oy);
+        this->grid_by_hand = false;
         this->update_screenshot_view();
         this->ui->label_result->setText(QString("Grid detected: %1 px per tile. Check the grid lines on the left, then press Convert.").arg(s, 0, 'f', 3));
     });

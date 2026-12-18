@@ -63,6 +63,7 @@ private:
     QImage tileset_img;
     QImage autotiles_img;
     QPointer<ScreenshotMatcher> matcher;
+    bool grid_by_hand = false; //tile size or offset changed by hand: kept when the tileset changes
 
     //result
     int map_w = 0, map_h = 0;
