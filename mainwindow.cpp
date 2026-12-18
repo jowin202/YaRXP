@@ -82,6 +82,9 @@ MainWindow::MainWindow(QWidget *parent)
     this->setAcceptDrops(true);
     qApp->installEventFilter(this);
 
+    //quitting on macOS (Cmd+Q, Dock) does not always close the window first
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [=](){ if (this->isVisible()) this->save_window_state(); });
+
     //Must be here as columns are set in QtCreator->MainWindow file.
     this->ui->map_tree_widget->hideColumn(1);
     this->ui->map_tree_widget->hideColumn(2);
@@ -554,8 +557,36 @@ void MainWindow::on_actionSave_triggered()
     this->save_project();
 }
 
+void MainWindow::show_with_last_state()
+{
+    QSettings settings;
+    QByteArray geometry = settings.value("window/geometry").toByteArray();
+    if (geometry.isEmpty() || !this->restoreGeometry(geometry))
+    {
+        this->showMaximized();
+        return;
+    }
+    this->restoreState(settings.value("window/state").toByteArray());
+    QByteArray splitter = settings.value("window/splitter").toByteArray();
+    if (!splitter.isEmpty()) this->ui->splitter->restoreState(splitter);
+    if (settings.contains("window/zoom")) this->ui->slider_scale->setValue(settings.value("window/zoom").toInt());
+    this->show(); //restoreGeometry keeps maximized / full screen
+}
+
+void MainWindow::save_window_state()
+{
+    QSettings settings;
+    settings.setValue("window/geometry", this->saveGeometry());
+    settings.setValue("window/state", this->saveState());
+    settings.setValue("window/splitter", this->ui->splitter->saveState());
+    settings.setValue("window/zoom", this->ui->slider_scale->value());
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    //before anything else: the window still has its size and position here
+    this->save_window_state();
+
     //import pending AI changes first, so they are part of the save
     if (this->json_dialog)
         this->json_dialog->close();

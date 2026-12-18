@@ -36,6 +36,9 @@ public:
     ~MainWindow();
 
     void open_project(QString project_path);
+    //size, position, toolbar, splitter and zoom as at the last end; the first time maximized
+    void show_with_last_state();
+    void save_window_state();
     //a project is open already: opens the other one in a new, independent instance (own process)
     bool open_in_new_instance(QString project_path);
     //a project file (.rxproj, .rgssad, .rxdata) like File -> Open: extracts an archive, new instance if needed

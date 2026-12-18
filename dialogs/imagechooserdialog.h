@@ -9,6 +9,7 @@
 #include <QGraphicsView>
 
 class RPGDB;
+class TileJumpBar;
 
 
 class Rectangle : public QGraphicsItem
@@ -121,6 +122,7 @@ private:
     int direction;
     int tile_id;
     int tileset_id;
+    TileJumpBar *jump_bar; //footer for the tileset: position and jump to a tile
 };
 
 #endif // IMAGECHOOSERDIALOG_H

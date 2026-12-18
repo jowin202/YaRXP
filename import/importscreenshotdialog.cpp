@@ -9,6 +9,7 @@
 #include "importdialog.h"
 #include "screenshotmatcher.h"
 #include "tilepickerdialog.h"
+#include "viewer/tilejumpbar.h"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -327,9 +328,9 @@ void ImportScreenshotDialog::choose_tile(int x, int y)
 
     QMenu menu;
     menu.addAction(QIcon(QPixmap::fromImage(this->tile_image(old_ground))),
-                                         QString("Layer 1 (ground): tile %1 ...").arg(old_ground));
+                                         QString("Layer 1 (ground): %1 ...").arg(TileJumpBar::describe(old_ground)));
     QAction *act_overlay = old_overlay > 0
-            ? menu.addAction(QIcon(QPixmap::fromImage(this->tile_image(old_overlay))), QString("Layer 2: tile %1 ...").arg(old_overlay))
+            ? menu.addAction(QIcon(QPixmap::fromImage(this->tile_image(old_overlay))), QString("Layer 2: %1 ...").arg(TileJumpBar::describe(old_overlay)))
             : menu.addAction("Layer 2: add a tile on top ...");
     QAction *act_remove = nullptr;
     if (old_overlay > 0)

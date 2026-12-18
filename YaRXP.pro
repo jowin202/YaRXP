@@ -176,6 +176,7 @@ SOURCES += \
     viewer/mapview.cpp \
     viewer/tilesetrectangle.cpp \
     viewer/tilesetview.cpp \
+    viewer/tilejumpbar.cpp \
     viewer/undodb.cpp
 
 HEADERS += \
@@ -327,6 +328,7 @@ HEADERS += \
     viewer/mapview.h \
     viewer/tilesetrectangle.h \
     viewer/tilesetview.h \
+    viewer/tilejumpbar.h \
     viewer/undodb.h
 
 FORMS += \

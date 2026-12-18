@@ -8,6 +8,7 @@
 
 #include "RXIO2/rpgdb.h"
 #include "RXIO2/fileopener.h"
+#include "viewer/tilejumpbar.h"
 
 ImageChooserDialog::ImageChooserDialog(RPGDB *db, QString character_name, int character_hue, int pattern, int direction, int opacity, int blend_type, int tile_id, int tileset_id,QWidget *parent) :
     QWidget(parent),
@@ -35,6 +36,22 @@ ImageChooserDialog::ImageChooserDialog(RPGDB *db, QString character_name, int ch
     this->ui->graphicsView->setResizeAnchor(QGraphicsView::AnchorUnderMouse);
     this->ui->graphicsView->setBackgroundBrush(db->transparent);
 
+    //footer for the tileset: selected tile, jump to an id or position
+    this->jump_bar = new TileJumpBar(this);
+    this->jump_bar->setVisible(false);
+    this->ui->horizontalLayout->insertWidget(2, this->jump_bar, 1);
+    connect(this->jump_bar, &TileJumpBar::jump, this, [=](int id) {
+        this->tile_id = id;
+        if (this->ui->list->currentRow() != 1)
+            this->ui->list->setCurrentRow(1); //shows the tileset at tile_id
+        else if (this->ui->graphicsView->rectangle != 0)
+        {
+            this->ui->graphicsView->rectangle->setPos(32*((id-384)%8), 32*((id-384)/8));
+            this->ui->graphicsView->centerOn(this->ui->graphicsView->rectangle);
+        }
+        this->jump_bar->set_selected(id);
+    });
+
 
     this->update_image_list();
 
@@ -52,6 +69,7 @@ ImageChooserDialog::ImageChooserDialog(RPGDB *db, QString character_name, int ch
         if (this->ui->list->currentRow() == 1 && tileset_id > 0)
         {
             this->tile_id = 384 + 8*y + x;
+            this->jump_bar->set_selected(this->tile_id);
         }
         else if (x < 4 && y < 4)
         {
@@ -129,9 +147,15 @@ void ImageChooserDialog::update_image()
             this->ui->graphicsView->scene()->addItem(background);
             this->ui->graphicsView->scene()->setSceneRect(0,0,img.width(),img.height());
             this->ui->graphicsView->rectangle = new Rectangle(32, 32, true);
-            this->ui->graphicsView->rectangle->setPos(0,0);
+            //at the chosen tile (also after a hue change)
+            if (this->tile_id >= 384)
+                this->ui->graphicsView->rectangle->setPos(32*((this->tile_id-384)%8), 32*((this->tile_id-384)/8));
+            else
+                this->ui->graphicsView->rectangle->setPos(0,0);
             this->ui->graphicsView->scene()->addItem(this->ui->graphicsView->rectangle);
             this->ui->graphicsView->centerOn(this->ui->graphicsView->rectangle);
+            this->jump_bar->set_max_id(384 + 8*(img.height()/32) - 1);
+            this->jump_bar->set_selected(this->tile_id >= 384 ? this->tile_id : -1);
         }
 
     }
@@ -218,7 +242,7 @@ void ImageChooserDialog::on_button_copy_path_clicked()
 
 void ImageChooserDialog::on_list_currentRowChanged(int currentRow)
 {
-    Q_UNUSED(currentRow);
+    this->jump_bar->setVisible(currentRow == 1 && this->tileset_id > 0);
     this->update_image();
 }
 

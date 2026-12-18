@@ -3,6 +3,7 @@
 
 #include <QMouseEvent>
 #include <QScrollBar>
+#include "viewer/tilejumpbar.h"
 
 TilePickerDialog::TilePickerDialog(RPGDB *db, int tileset_id, QImage source_tile, QString info, int current_id, QWidget *parent)
     : QDialog(parent), ui(new Ui::TilePickerDialog)
@@ -19,11 +20,25 @@ TilePickerDialog::TilePickerDialog(RPGDB *db, int tileset_id, QImage source_tile
     if (current_id >= 48)
         this->ui->tilesetView->select_tile(current_id);
 
+    //footer: selected tile, jump to an id or position
+    TileJumpBar *bar = new TileJumpBar(this);
+    bar->set_max_id(0x180 + 8 * ((this->ui->tilesetView->max_height - 32) / 32) - 1);
+    bar->set_autotiles(true);
+    bar->set_selected(current_id);
+    this->ui->verticalLayout->insertWidget(this->ui->verticalLayout->indexOf(this->ui->tilesetView) + 1, bar);
+    connect(bar, &TileJumpBar::jump, this, [=](int id) {
+        this->ui->tilesetView->select_tile(id);
+        this->id = id;
+        this->ui->button_ok->setEnabled(true);
+        bar->set_selected(id);
+    });
+
     connect(this->ui->tilesetView, &TilesetView::selection_changed, this, [=](QList<int> data) {
         //data: width, height, ids; only the first tile counts
         if (data.count() < 3) return;
         this->id = data.at(2);
         this->ui->button_ok->setEnabled(true);
+        bar->set_selected(this->id);
     });
 
     //a double click would open the tileset editor -> choose the tile instead

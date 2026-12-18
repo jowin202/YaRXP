@@ -21,7 +21,7 @@ int main(int argc, char *argv[])
     {
         w.open_project(QString(argv[1]));
     }
-    w.showMaximized();
+    w.show_with_last_state();
 
 
     return a.exec();

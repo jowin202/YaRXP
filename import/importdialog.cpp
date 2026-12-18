@@ -13,6 +13,7 @@
 #include "tilepickerdialog.h"
 #include "eventreferencecheck.h"
 #include "importfilesdialog.h"
+#include "viewer/tilejumpbar.h"
 
 #include <QMenu>
 #include <QMouseEvent>
@@ -732,7 +733,7 @@ void ImportDialog::choose_replacement(int x, int y)
         });
         QMenu menu;
         QAction *as_one = menu.addAction(QIcon(QPixmap::fromImage(this->source_cell_image(key))),
-                                         merge >= 0 ? QString("All layers as one tile %1 (%2)").arg(merge)
+                                         merge >= 0 ? QString("All layers as one tile: %1, %2").arg(TileJumpBar::describe(merge))
                                                       .arg(this->merge_overrides.contains(key) ? QString("chosen by hand")
                                                                                                : score_text(this->effective_merge_score(key)))
                                                     : QString("All layers as one tile ..."));
@@ -748,9 +749,11 @@ void ImportDialog::choose_replacement(int x, int y)
         {
             int source_id = values.at(x + y * width + z * width * height).toInt();
             QAction *action = menu.addAction(QIcon(QPixmap::fromImage(this->source_tile_image(source_id))),
-                                             QString("Layer %1: tile %2 (%3)").arg(z + 1).arg(source_id)
+                                             QString("Layer %1: %2, %3%4").arg(z + 1)
+                                             .arg(TileJumpBar::describe(this->effective_id(source_id)))
                                              .arg(this->overrides.contains(source_id) ? QString("chosen by hand")
-                                                                                       : score_text(this->effective_score(source_id))));
+                                                                                       : score_text(this->effective_score(source_id)))
+                                             .arg(merge >= 0 ? QString(" (if the layers are kept)") : QString()));
             action->setData(z);
         }
         QAction *chosen = menu.exec(QCursor::pos());
@@ -771,8 +774,9 @@ void ImportDialog::choose_replacement(int x, int y)
             QString info = QString("All layers of (%1,%2) as one tile, the same combination is on %3 cells.\n"
                                    "Currently: %4.\n\nChoose the tile in tileset \"%5\".")
                     .arg(x).arg(y).arg(count)
-                    .arg(merge < 0 ? QString("not merged") : this->merge_overrides.contains(key) ? QString("chosen by hand")
-                                                                                                : score_text(this->effective_merge_score(key)))
+                    .arg(merge < 0 ? QString("not merged")
+                                   : TileJumpBar::describe(merge) + ", " + (this->merge_overrides.contains(key) ? QString("chosen by hand")
+                                                                                                             : score_text(this->effective_merge_score(key))))
                     .arg(db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString());
             TilePickerDialog picker(db, this->target_tileset_id(), this->source_cell_image(key), info,
                                     merge >= 0 ? merge : this->effective_id(values.at(x + y * width).toInt()), this);
@@ -791,10 +795,11 @@ void ImportDialog::choose_replacement(int x, int y)
         if (v.toInt() == source_id || (source_id < 0x180 && v.toInt() >= 48 && v.toInt() < 0x180 && v.toInt() / 48 == source_id / 48))
             count++;
 
-    QString info = QString("Tile %1 of layer %2 at (%3,%4)%5, used on %6 cells.\nCurrently: %7.\n\nChoose the replacement in tileset \"%8\".")
-            .arg(source_id).arg(layer + 1).arg(x).arg(y)
+    QString info = QString("Layer %1 at (%2,%3)%4, the same tile is on %5 cells.\nCurrently: %6, %7.\n\nChoose the replacement in tileset \"%8\".")
+            .arg(layer + 1).arg(x).arg(y)
             .arg(source_id < 0x180 ? QString(" (autotile, all shapes are replaced)") : QString())
             .arg(count)
+            .arg(TileJumpBar::describe(this->effective_id(source_id)))
             .arg(this->overrides.contains(source_id) ? QString("chosen by hand") : score_text(this->effective_score(source_id)))
             .arg(db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString());
 
