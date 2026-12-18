@@ -5,11 +5,29 @@
 
 #include "listdialog.h"
 
+#include <QJsonArray>
+#include <QListView>
+
 SwitchVariableWidget::SwitchVariableWidget(QWidget *parent) :
     QWidget(parent),
     ui(new Ui::SwitchVariableWidget)
 {
     ui->setupUi(this);
+    //thousands of entries: never measure every item for the size hint,
+    //(text measuring of all entries made the event dialog open slowly)
+    this->ui->comboBox->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    this->ui->comboBox->setMinimumContentsLength(24);
+    if (QListView *view = qobject_cast<QListView*>(this->ui->comboBox->view()))
+        view->setUniformItemSizes(true);
+}
+
+static QStringList numbered_names(const QJsonArray &names)
+{
+    QStringList list;
+    list.reserve(names.count());
+    for (int i = 1; i < names.count(); i++)
+        list << QString("%1: %2").arg(i,4,10,QChar('0')).arg(names.at(i).toString());
+    return list;
 }
 
 SwitchVariableWidget::~SwitchVariableWidget()
@@ -22,10 +40,7 @@ void SwitchVariableWidget::setSwitchWidget(RPGDB *db)
     this->db = db;
     this->switch_widget = true;
     this->ui->comboBox->clear();
-    for (int i = 1; i < db->get_switch_names().count(); i++)
-    {
-        this->ui->comboBox->addItem(QString("%1: %2").arg(i,4,10,QChar('0')).arg(db->get_switch_names().at(i).toString()));
-    }
+    this->ui->comboBox->addItems(numbered_names(db->get_switch_names()));
 }
 
 void SwitchVariableWidget::setVariableWidget(RPGDB *db)
@@ -33,10 +48,7 @@ void SwitchVariableWidget::setVariableWidget(RPGDB *db)
     this->db = db;
     this->variable_widget = true;
     this->ui->comboBox->clear();
-    for (int i = 1; i < db->get_variable_names().count(); i++)
-    {
-        this->ui->comboBox->addItem(QString("%1: %2").arg(i,4,10,QChar('0')).arg(db->get_variable_names().at(i).toString()));
-    }
+    this->ui->comboBox->addItems(numbered_names(db->get_variable_names()));
 }
 
 int SwitchVariableWidget::getValue()
