@@ -1267,11 +1267,10 @@ QList<int> ImportDialog::import_maps(QList<ImportMap> maps, TilesetMode mode)
         if (mode == TILESET_COPY)
             map.insert("@tileset_id", new_tileset_ids.value(map.value("@tileset_id").toInt()));
 
+        //new names of copied files (also the music of the map, without events too)
+        EventReferenceCheck::rename_files(&map, db, renames);
         if (with_events)
-        {
-            EventReferenceCheck::rename_graphics(&map, db, renames);
             transfers += remap_transfers(&map, new_ids);
-        }
         else
         {
             QJsonObject events;

@@ -241,30 +241,50 @@ QList<ImportFile> EventReferenceCheck::missing() const
     return list;
 }
 
-static void rename_in_route(QJsonObject *route, const QString &dir, const QHash<QString,QString> &renames)
+static QJsonValue rename_name(const QHash<QString,QString> &renames, const QString &dir, const QJsonValue &value)
+{
+    QString key = dir + "\n" + value.toString();
+    return renames.contains(key) ? QJsonValue(renames.value(key)) : value;
+}
+
+//an RPG::AudioFile (@name)
+static QJsonValue rename_audio(const QHash<QString,QString> &renames, const QString &dir, const QJsonValue &value)
+{
+    if (!value.isObject()) return value;
+    QJsonObject audio = value.toObject();
+    audio.insert("@name", rename_name(renames, dir, audio.value("@name")));
+    return audio;
+}
+
+//one move command: change graphic (41), play SE (44)
+static QJsonObject rename_move_command(QJsonObject cmd, RPGDB *target, const QHash<QString,QString> &renames)
+{
+    int code = cmd.value("@code").toInt();
+    if (code != 41 && code != 44) return cmd;
+    QJsonArray p = cmd.value("@parameters").toArray();
+    if (code == 41) p[0] = rename_name(renames, target->character_dir, p.at(0));
+    else p[0] = rename_audio(renames, target->se_dir, p.at(0));
+    cmd.insert("@parameters", p);
+    return cmd;
+}
+
+static void rename_in_route(QJsonObject *route, RPGDB *target, const QHash<QString,QString> &renames)
 {
     QJsonArray list = route->value("@list").toArray();
     for (int i = 0; i < list.count(); i++)
-    {
-        QJsonObject cmd = list.at(i).toObject();
-        if (cmd.value("@code").toInt() != 41) continue; //change graphic
-        QJsonArray p = cmd.value("@parameters").toArray();
-        QString key = dir + "\n" + p.at(0).toString();
-        if (!renames.contains(key)) continue;
-        p[0] = renames.value(key);
-        cmd.insert("@parameters", p);
-        list[i] = cmd;
-    }
+        list[i] = rename_move_command(list.at(i).toObject(), target, renames);
     route->insert("@list", list);
 }
 
-void EventReferenceCheck::rename_graphics(QJsonObject *map, RPGDB *target, const QHash<QString,QString> &renames)
+void EventReferenceCheck::rename_files(QJsonObject *map, RPGDB *target, const QHash<QString,QString> &renames)
 {
     if (renames.isEmpty()) return;
-    auto rename = [&](const QString &dir, QJsonValue value) -> QJsonValue {
-        QString key = dir + "\n" + value.toString();
-        return renames.contains(key) ? QJsonValue(renames.value(key)) : value;
-    };
+    auto rename = [&](const QString &dir, QJsonValue value) -> QJsonValue { return rename_name(renames, dir, value); };
+    auto audio = [&](const QString &dir, QJsonValue value) -> QJsonValue { return rename_audio(renames, dir, value); };
+
+    //music and sound of the map
+    map->insert("@bgm", audio(target->bgm_dir, map->value("@bgm")));
+    map->insert("@bgs", audio(target->bgs_dir, map->value("@bgs")));
 
     QJsonObject events = map->value("@events").toObject();
     for (auto it = events.begin(); it != events.end(); ++it)
@@ -280,7 +300,7 @@ void EventReferenceCheck::rename_graphics(QJsonObject *map, RPGDB *target, const
             page.insert("@graphic", graphic);
 
             QJsonObject route = page.value("@move_route").toObject();
-            rename_in_route(&route, target->character_dir, renames);
+            rename_in_route(&route, target, renames);
             page.insert("@move_route", route);
 
             QJsonArray list = page.value("@list").toArray();
@@ -293,19 +313,12 @@ void EventReferenceCheck::rename_graphics(QJsonObject *map, RPGDB *target, const
                 case 131: p[0] = rename(target->windowskins_dir, p.at(0)); break;
                 case 231: p[1] = rename(target->pictures_dir, p.at(1)); break;
                 case 322: p[1] = rename(target->character_dir, p.at(1)); p[3] = rename(target->battler_dir, p.at(3)); break;
-                case 209: { QJsonObject r = p.at(1).toObject(); rename_in_route(&r, target->character_dir, renames); p[1] = r; break; }
-                case 509: //shown lines of a move route: one move command each
-                {
-                    QJsonObject mc = p.at(0).toObject();
-                    if (mc.value("@code").toInt() == 41)
-                    {
-                        QJsonArray mp = mc.value("@parameters").toArray();
-                        mp[0] = rename(target->character_dir, mp.at(0));
-                        mc.insert("@parameters", mp);
-                        p[0] = mc;
-                    }
-                    break;
-                }
+                case 209: { QJsonObject r = p.at(1).toObject(); rename_in_route(&r, target, renames); p[1] = r; break; }
+                case 509: p[0] = rename_move_command(p.at(0).toObject(), target, renames); break; //shown lines of a move route
+                case 132: case 241: p[0] = audio(target->bgm_dir, p.at(0)); break; //battle BGM, play BGM
+                case 245: p[0] = audio(target->bgs_dir, p.at(0)); break;
+                case 133: case 249: p[0] = audio(target->me_dir, p.at(0)); break; //battle end ME, play ME
+                case 250: p[0] = audio(target->se_dir, p.at(0)); break;
                 default: continue;
                 }
                 cmd.insert("@parameters", p);

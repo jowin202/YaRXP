@@ -47,14 +47,19 @@ ImportFilesDialog::ImportFilesDialog(QString summary, QString details, QList<Imp
     ui->button_all->setVisible(!files.isEmpty());
     ui->button_none->setVisible(!files.isEmpty());
 
-    bool any_graphic = false;
-    for (const ImportFile &f : files) any_graphic |= f.graphic;
+    bool any_graphic = false, any_audio = false;
+    for (const ImportFile &f : files) { any_graphic |= f.graphic; any_audio |= !f.graphic; }
     ui->label_prefix->setVisible(any_graphic);
     ui->line_prefix->setVisible(any_graphic);
+    ui->label_prefix_audio->setVisible(any_audio);
+    ui->line_prefix_audio->setVisible(any_audio);
 
     //file names must stay valid
-    ui->line_prefix->setValidator(new QRegularExpressionValidator(QRegularExpression("[^/\\\\:*?\"<>|]*"), this));
-    connect(ui->line_prefix, &QLineEdit::textChanged, this, &ImportFilesDialog::update_names);
+    for (QLineEdit *line : {ui->line_prefix, ui->line_prefix_audio})
+    {
+        line->setValidator(new QRegularExpressionValidator(QRegularExpression("[^/\\\\:*?\"<>|]*"), this));
+        connect(line, &QLineEdit::textChanged, this, &ImportFilesDialog::update_names);
+    }
     connect(ui->button_all, &QPushButton::clicked, this, [this]() {
         for (int i = 0; i < ui->tree_files->topLevelItemCount(); i++) ui->tree_files->topLevelItem(i)->setCheckState(0, Qt::Checked);
     });
@@ -79,10 +84,15 @@ bool ImportFilesDialog::import_events() const
     return ui->check_events->isChecked();
 }
 
+QString ImportFilesDialog::prefix_for(const ImportFile &file) const
+{
+    return file.graphic ? ui->line_prefix->text() : ui->line_prefix_audio->text();
+}
+
 QString ImportFilesDialog::target_name(const ImportFile &file, QString prefix, bool *reuse)
 {
     QString suffix = "." + QFileInfo(file.source_path).suffix();
-    QString base = (file.graphic ? prefix : QString()) + file.name;
+    QString base = prefix + file.name;
     QString name = base;
     QByteArray source_hash;
     for (int i = 2; ; i++)
@@ -105,28 +115,27 @@ QString ImportFilesDialog::target_name(const ImportFile &file, QString prefix, b
 
 void ImportFilesDialog::update_names()
 {
-    QString prefix = ui->line_prefix->text();
     for (int i = 0; i < ui->tree_files->topLevelItemCount(); i++)
     {
         QTreeWidgetItem *item = ui->tree_files->topLevelItem(i);
         const ImportFile &f = this->files.at(item->data(0, Qt::UserRole).toInt());
         bool reuse;
+        QString prefix = this->prefix_for(f);
         QString name = target_name(f, prefix, &reuse);
-        item->setText(2, name + (reuse ? "  (same file exists)" : name != (f.graphic ? prefix : QString()) + f.name ? "  (name taken)" : ""));
+        item->setText(2, name + (reuse ? "  (same file exists)" : name != prefix + f.name ? "  (name taken)" : ""));
     }
 }
 
 QHash<QString,QString> ImportFilesDialog::copy_files(QStringList *errors) const
 {
     QHash<QString,QString> renames;
-    QString prefix = ui->line_prefix->text();
     for (int i = 0; i < ui->tree_files->topLevelItemCount(); i++)
     {
         QTreeWidgetItem *item = ui->tree_files->topLevelItem(i);
         if (item->checkState(0) != Qt::Checked) continue;
         const ImportFile &f = this->files.at(item->data(0, Qt::UserRole).toInt());
         bool reuse;
-        QString name = target_name(f, prefix, &reuse);
+        QString name = target_name(f, this->prefix_for(f), &reuse);
         if (!reuse)
         {
             QString path = QDir(f.target_dir).filePath(name + "." + QFileInfo(f.source_path).suffix());

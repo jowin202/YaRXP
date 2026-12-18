@@ -41,8 +41,8 @@ public:
 
     QList<ImportFile> missing() const;
 
-    //renames graphic references of a map: key = target_dir + "\n" + old name, value = new name
-    static void rename_graphics(QJsonObject *map, RPGDB *target, const QHash<QString,QString> &renames);
+    //renames graphic and audio references of a map: key = target_dir + "\n" + old name, value = new name
+    static void rename_files(QJsonObject *map, RPGDB *target, const QHash<QString,QString> &renames);
 
     bool has_issues() const { return !this->issues.isEmpty() || !this->missing_files.isEmpty(); }
     QString summary() const;  //one line per kind of problem

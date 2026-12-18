@@ -13,7 +13,7 @@ class ImportFilesDialog;
 
 /*
  * ImportFilesDialog – before maps are imported: which of the missing graphic/audio
- * files (and tileset graphics) are copied, a prefix for the copied graphics, and
+ * files (and tileset graphics) are copied, prefixes for the copied graphics and sounds, and
  * whether the events are imported. Shows what the events refer to that differs here.
  */
 class ImportFilesDialog : public QDialog
@@ -26,7 +26,7 @@ public:
 
     bool import_events() const;
 
-    //copies the checked files; returns the renames of graphics (target_dir + "\n" + old name -> new name)
+    //copies the checked files; returns the renames (target_dir + "\n" + old name -> new name)
     //for every copied or reused file whose name changed. Errors are appended to *errors.
     QHash<QString,QString> copy_files(QStringList *errors) const;
 
@@ -35,6 +35,7 @@ public:
 
 private:
     void update_names();
+    QString prefix_for(const ImportFile &file) const; //graphics or sound prefix
 
     Ui::ImportFilesDialog *ui;
     QString details;
