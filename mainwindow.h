@@ -36,6 +36,11 @@ public:
     ~MainWindow();
 
     void open_project(QString project_path);
+    //a project is open already: opens the other one in a new, independent instance (own process)
+    bool open_in_new_instance(QString project_path);
+    //a project file (.rxproj, .rgssad, .rxdata) like File -> Open: extracts an archive, new instance if needed
+    void open_project_file(QString name);
+    static QStringList dropped_project_files(const QMimeData *mime); //empty: nothing to open
 
 
 signals:
@@ -62,6 +67,7 @@ public slots:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override; //project files dropped anywhere on the window
 
 private slots:
     void show_current_coordinates(int x,int y);

@@ -21,6 +21,11 @@
 #include <QApplication>
 #include <QRegularExpression>
 #include <QPointer>
+#include <QProcess>
+#include <QTimer>
+#include <QMimeData>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -72,6 +77,11 @@ MainWindow::MainWindow(QWidget *parent)
     this->ui->actionAll_Layers->setChecked(true);
 
 
+    //project files can be dropped on the window: the filter sees the drag on every child widget
+    //(map tree, map view, ...) before that widget handles it
+    this->setAcceptDrops(true);
+    qApp->installEventFilter(this);
+
     //Must be here as columns are set in QtCreator->MainWindow file.
     this->ui->map_tree_widget->hideColumn(1);
     this->ui->map_tree_widget->hideColumn(2);
@@ -107,6 +117,23 @@ void MainWindow::open_project(QString project_path)
 
     this->update_window_title();
     this->ui->map_tree_widget->list_maps();
+}
+
+bool MainWindow::open_in_new_instance(QString project_path)
+{
+    if (this->db.project_dir.isEmpty())
+        return false;
+
+    //the same project twice would overwrite each other's changes
+    if (QDir::cleanPath(QFileInfo(project_path).absolutePath()) == QDir::cleanPath(QDir(this->db.project_dir).absolutePath()))
+    {
+        this->ui->statusbar->showMessage("This project is already open", 3000);
+        return true;
+    }
+
+    if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), {QFileInfo(project_path).absoluteFilePath()}))
+        QMessageBox::critical(this, "Error", "Could not start a new instance for\n" + QDir::toNativeSeparators(project_path));
+    return true;
 }
 
 bool MainWindow::save_project()
@@ -220,11 +247,15 @@ void MainWindow::on_actionOpen_triggered()
     QString name = QFileDialog::getOpenFileName(this, "Choose Project", dir, "RPG Maker Project Files (*.rxproj *.rgssad *.rxdata);;");
     if (name.isEmpty())
         return;
+    this->open_project_file(name);
+}
 
-    if (!this->maybe_save())
-        return;
-
+void MainWindow::open_project_file(QString name)
+{
+    QSettings settings;
     QFileInfo fi(name);
+    if (!fi.exists() || !fi.isFile())
+        return;
     QString export_dir = fi.dir().absolutePath() + QDir::separator();
     settings.setValue("lastopened", export_dir);
 
@@ -235,7 +266,58 @@ void MainWindow::on_actionOpen_triggered()
         name = export_dir + "Game.rxproj";
     }
 
+    //a project is open already: the new one gets its own instance, this one stays as it is
+    if (this->open_in_new_instance(name))
+        return;
+
     this->open_project(name);
+}
+
+QStringList MainWindow::dropped_project_files(const QMimeData *mime)
+{
+    QStringList files;
+    if (mime == nullptr || !mime->hasUrls()) return files;
+    for (const QUrl &url : mime->urls())
+    {
+        if (!url.isLocalFile()) continue;
+        QFileInfo fi(url.toLocalFile());
+        QString suffix = fi.suffix().toLower();
+        if (fi.isFile() && (suffix == "rxproj" || suffix == "rgssad" || suffix == "rxdata"))
+            files.append(fi.absoluteFilePath());
+        else if (fi.isDir() && QFileInfo::exists(QDir(fi.absoluteFilePath()).filePath("Game.rxproj")))
+            files.append(QDir(fi.absoluteFilePath()).filePath("Game.rxproj")); //the project folder
+    }
+    //one file per project folder (e.g. Game.rxproj and Game.rgssad dropped together)
+    QStringList result;
+    QSet<QString> dirs;
+    for (const QString &file : files)
+        if (!dirs.contains(QFileInfo(file).absolutePath()))
+        {
+            dirs.insert(QFileInfo(file).absolutePath());
+            result.append(file);
+        }
+    return result;
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::DragEnter || event->type() == QEvent::DragMove || event->type() == QEvent::Drop)
+    {
+        QWidget *widget = qobject_cast<QWidget*>(watched);
+        QDropEvent *drop = static_cast<QDropEvent*>(event);
+        if (widget != nullptr && widget->window() == this && !dropped_project_files(drop->mimeData()).isEmpty())
+        {
+            drop->acceptProposedAction();
+            if (event->type() == QEvent::Drop)
+            {
+                //several projects: the first one here (if none is open), the others in new instances
+                const QStringList files = dropped_project_files(drop->mimeData());
+                QTimer::singleShot(0, this, [=](){ for (const QString &file : files) this->open_project_file(file); });
+            }
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::on_actionPen_triggered()
@@ -324,13 +406,13 @@ void MainWindow::on_actionImport_RGSSAD_triggered()
     if (name.isEmpty() || !fi.exists() || !fi.isFile())
         return;
 
-    if (!this->maybe_save())
-        return;
-
     QString export_dir = fi.dir().absolutePath() + QDir::separator();
     settings.setValue("lastopened", export_dir);
 
     if (!this->extract_rgssad(name, export_dir))
+        return;
+
+    if (this->open_in_new_instance(export_dir + "Game.rxproj"))
         return;
 
     this->open_project(export_dir + "Game.rxproj");
