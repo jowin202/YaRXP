@@ -316,15 +316,22 @@ QList<double> ScreenshotMatcher::period_candidates() const
 //fixed points of the screenshot with structure (flat areas fit any grid)
 void ScreenshotMatcher::choose_sample_points()
 {
-    sample_points.clear();
+    sample_points = this->structured_points(QRect(0, 0, img_w, img_h), 160);
+}
+
+QList<QPoint> ScreenshotMatcher::structured_points(QRect area, int count) const
+{
+    QList<QPoint> points;
+    area = area.intersected(QRect(0, 0, img_w, img_h));
+    if (area.isEmpty()) return points;
     quint32 state = 12345;
     QList<QPair<float,QPoint>> candidates;
-    for (int k = 0; k < 1500; k++)
+    for (int k = 0; k < count * 10; k++)
     {
         state = state * 1103515245u + 12345u;
-        int x = int((state >> 8) % quint32(qMax(1, img_w)));
+        int x = area.x() + int((state >> 8) % quint32(qMax(1, area.width())));
         state = state * 1103515245u + 12345u;
-        int y = int((state >> 8) % quint32(qMax(1, img_h)));
+        int y = area.y() + int((state >> 8) % quint32(qMax(1, area.height())));
         //color variation in the surrounding
         float sum = 0;
         int n = 0;
@@ -339,14 +346,16 @@ void ScreenshotMatcher::choose_sample_points()
         candidates.append(qMakePair(-sum / n, QPoint(x, y)));
     }
     std::sort(candidates.begin(), candidates.end(), [](const QPair<float,QPoint> &a, const QPair<float,QPoint> &b){ return a.first < b.first; });
-    //the most structured half, but not only one region: every second one of the top
-    for (int k = 0; k < candidates.count() && sample_points.count() < 160; k += 3)
-        sample_points.append(candidates.at(k).second);
+    //the most structured ones, but not only one region: every third one of the top
+    for (int k = 0; k < candidates.count() && points.count() < count; k += 3)
+        points.append(candidates.at(k).second);
+    return points;
 }
 
 //mean of the better 75 % of the distances of the sample cells to their best opaque tile (low = grid fits)
-float ScreenshotMatcher::grid_score(double s, double ox, double oy, int res) const
+float ScreenshotMatcher::grid_score(double s, double ox, double oy, int res, const QList<QPoint> *points) const
 {
+    const QList<QPoint> &sample_points = points ? *points : this->sample_points;
     int nx = cells_x(img_w, s, ox);
     int ny = cells_x(img_h, s, oy);
     if (nx < 2 || ny < 2 || sample_points.isEmpty()) return float(qInf());
@@ -440,17 +449,102 @@ float ScreenshotMatcher::grid_score(double s, double ox, double oy, int res) con
     return float(sum / keep);
 }
 
+//A slightly wrong tile size lets the grid drift over a large screenshot (13 instead of 12.95 px:
+//7 px over 148 tiles), the grid score hardly sees it, because it fits in one part of the image.
+//So the offset is measured in strips: with the size s0 the local offset changes linearly with the
+//position, o(c) = O * s0 / S + c * (1 - s0 / S), the slope gives the exact size S.
+ScreenshotMatcher::Grid ScreenshotMatcher::refine_size(Grid g)
+{
+    auto wrap = [](double o, double s) { return o - s * qFloor(o / s); };
+    Grid current = g;
+    for (int round = 0; round < 2; round++)
+    {
+        double s0 = current.s;
+        double sizes[2] = {0, 0}, offsets[2] = {current.ox, current.oy}, weights[2] = {0, 0};
+        for (int dir = 0; dir < 2; dir++)
+        {
+            int extent = dir == 0 ? img_w : img_h;
+            int strips = qBound(0, int(extent / (12 * s0)), 8); //at least 12 tiles per strip
+            if (strips < 3) continue;
+            QVector<double> pos, off;
+            for (int k = 0; k < strips; k++)
+            {
+                int from = extent * k / strips, to = extent * (k + 1) / strips;
+                QRect area = dir == 0 ? QRect(from, 0, to - from, img_h) : QRect(0, from, img_w, to - from);
+                QList<QPoint> points = this->structured_points(area, 64);
+                if (points.count() < 16) continue;
+                float best_score = float(qInf());
+                double best_o = 0;
+                for (double o = 0; o < s0; o += 0.5)
+                {
+                    float sc = dir == 0 ? this->grid_score(s0, o, current.oy, R4, &points)
+                                        : this->grid_score(s0, current.ox, o, R4, &points);
+                    if (sc < best_score) { best_score = sc; best_o = o; }
+                }
+                //finer
+                for (double d = -0.375; d <= 0.375; d += 0.125)
+                {
+                    double o = wrap(best_o + d, s0);
+                    float sc = dir == 0 ? this->grid_score(s0, o, current.oy, R, &points)
+                                        : this->grid_score(s0, current.ox, o, R, &points);
+                    if (sc < best_score) { best_score = sc; best_o = o; }
+                }
+                pos.append((from + to) / 2.0);
+                off.append(best_o);
+            }
+            if (pos.count() < 3) continue;
+            //unwrap: neighbouring strips differ by less than half a tile
+            for (int k = 1; k < off.count(); k++)
+                off[k] += s0 * qRound((off[k - 1] - off[k]) / s0);
+            //least squares line
+            double n = pos.count(), sx = 0, sy = 0, sxx = 0, sxy = 0;
+            for (int k = 0; k < pos.count(); k++)
+            {
+                sx += pos[k]; sy += off[k]; sxx += pos[k] * pos[k]; sxy += pos[k] * off[k];
+            }
+            double den = n * sxx - sx * sx;
+            if (qAbs(den) < 1e-9) continue;
+            double b = (n * sxy - sx * sy) / den;
+            double a = (sy - b * sx) / n;
+            if (qAbs(b) > 0.1) continue; //no plausible drift
+            sizes[dir] = s0 / (1 - b);
+            offsets[dir] = wrap(a * sizes[dir] / s0, sizes[dir]);
+            weights[dir] = extent;
+        }
+        if (weights[0] + weights[1] <= 0) break;
+        double s = (sizes[0] * weights[0] + sizes[1] * weights[1]) / (weights[0] + weights[1]);
+        //the offsets are positions of the first grid line: they stay, only the other axis is scaled
+        double ox = weights[0] > 0 ? wrap(offsets[0], s) : wrap(current.ox * s / s0, s);
+        double oy = weights[1] > 0 ? wrap(offsets[1], s) : wrap(current.oy * s / s0, s);
+
+        //small search around the estimate
+        Grid candidate = {this->grid_score(s, ox, oy, R), s, ox, oy};
+        for (int ds = -2; ds <= 2; ds++)
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dy = -2; dy <= 2; dy++)
+                {
+                    double s2 = s + ds * 0.005;
+                    double ox2 = wrap(ox + dx * 0.25, s2), oy2 = wrap(oy + dy * 0.25, s2);
+                    float sc = this->grid_score(s2, ox2, oy2, R);
+                    if (sc < candidate.score) candidate = {sc, s2, ox2, oy2};
+                }
+        if (candidate.score >= current.score) break; //no improvement
+        current = candidate;
+        if (qAbs(current.s - s0) < 0.002) break;
+    }
+    return current;
+}
+
 void ScreenshotMatcher::detect()
 {
     this->choose_sample_points();
     QList<double> sizes = this->period_candidates();
     const int OFFSETS = 8;
-    int total = sizes.count() * OFFSETS * OFFSETS + 3 * 25 + 25 + 16;
+    int total = sizes.count() * OFFSETS * OFFSETS + 3 * 25 + 25 + 16 + 1;
     emit progress_start(total);
     int done = 0;
 
     //1. coarse: all candidate sizes, 8 x 8 offsets
-    struct Grid { float score; double s, ox, oy; };
     QList<Grid> grids;
     for (double s : sizes)
     {
@@ -495,7 +589,8 @@ void ScreenshotMatcher::detect()
             emit progress(++done);
         }
 
-    //3. tile size in small steps (scaled around the image center, so the grid stays in place there)
+    //3. tile size in small steps (scaled around the image center, so the grid stays in place there);
+    //   finds sizes that are a bit off also in small screenshots, where 4. does not work
     start = best;
     double cx = img_w / 2.0, cy = img_h / 2.0;
     for (int ds = -8; ds <= 8; ds++)
@@ -515,6 +610,10 @@ void ScreenshotMatcher::detect()
         }
         emit progress(++done);
     }
+
+    //4. exact tile size: from the drift of the local offsets across the image (large screenshots)
+    best = this->refine_size(best);
+    emit progress(total);
 
     emit grid_detected(best.s, best.ox, best.oy);
 }

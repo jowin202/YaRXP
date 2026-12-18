@@ -18,7 +18,8 @@
  *    one of the most common grounds, e.g. grass) underneath on layer 1.
  *
  * Mode DETECT estimates tile size and offset first (period of the image gradient, then
- * the grid which fits the tileset best), mode CONVERT uses the given grid.
+ * the grid which fits the tileset best, then the exact size from the drift of the grid
+ * across the image), mode CONVERT uses the given grid.
  */
 class ScreenshotMatcher : public QThread
 {
@@ -57,7 +58,12 @@ private:
     void sample_cell(double s, double ox, double oy, int cx, int cy, int res, float *out) const;
     QList<double> period_candidates() const;
     void choose_sample_points();
-    float grid_score(double s, double ox, double oy, int res) const;
+    //points with structure inside an area of the screenshot
+    QList<QPoint> structured_points(QRect area, int count) const;
+    //points: nullptr = sample_points
+    float grid_score(double s, double ox, double oy, int res, const QList<QPoint> *points = nullptr) const;
+    struct Grid { float score; double s, ox, oy; };
+    Grid refine_size(Grid g); //exact tile size from the local offsets in strips
     void detect();
     void convert();
 
