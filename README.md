@@ -86,6 +86,7 @@ Full editors for all RPG Maker XP database entries:
 ### Import & Export
 - **Import:** Decrypt and extract RGSSAD archives (the encrypted project format used by some RPG Maker XP distributions)
 - **Export:** Export the project as a playable [Godot Engine](https://godotengine.org/) 4.7 project, including the PBS data (PBS Editor → Godot Export)
+- **Web Export:** Play Pokémon Essentials games in the browser with the Essentials Web engine, as a folder or a ZIP for itch.io, with a local test server and live reload (PBS Editor → Web Export)
 
 ---
 
@@ -381,6 +382,18 @@ Some distributed RPG Maker XP projects ship as a single `.rgssad` encrypted arch
 - Graphics, fonts and audio are copied (only changed files; MIDI is skipped)
 
 Event commands are not interpreted yet; `Game.event_triggered` gives you the page to run your own interpreter. See `yarxp/README.md` in the exported project.
+
+### Web Export (Essentials Web)
+
+**PBS Editor → Web Export** creates a web version of a Pokémon Essentials game that runs in any browser, on desktop and phone (code in `PBS/web/`). It writes the same files as `pkmn2web export` of [Essentials Web](https://github.com/jowin202/pkmn_to_web): the compiled engine (built into YaRXP as a Qt resource, no Node.js needed) and the project files, copied unchanged; the engine reads `Data/`, `PBS/`, graphics and audio in the browser.
+
+- **Folder** (`index.html`, `assets/`, `game/` with `files.json`) for your own website, or **one ZIP** (`game.zip`) for itch.io. Only changed files are copied again.
+- **Play Project** starts a local server (only reachable from this computer) and plays the saved project files directly; **Play Export** plays the exported folder.
+- **Watch mode:** the browser reloads when project files change (e.g. after saving) and the game continues at the same spot; optionally the target folder is exported again on every change.
+- **MIDI:** browsers cannot play MIDI. With [fluidsynth](https://www.fluidsynth.org) and [ffmpeg](https://ffmpeg.org) the tracks are rendered with the game's SoundFont and encoded as MP3/OGG (cached), including a transposed version for every pitch the game uses. Without them the tracks stay silent. Program and SoundFont paths can be set in the dialog; the usual install locations of each operating system are searched automatically.
+- **Engine version:** `PBS/web/update_engine.sh <essential-port folder>` builds the engine (Node.js needed for this step only) and replaces `PBS/web/engine/` and `PBS/web/engine.qrc`. In the dialog, a newer build (`essential-port/engine/dist`) can also be used without rebuilding YaRXP.
+
+Do not publish games that contain Nintendo graphics or music or RPG Maker RTP files.
 
 ---
 

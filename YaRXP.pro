@@ -1,4 +1,4 @@
-QT       += core gui multimedia
+QT       += core gui multimedia network
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -37,6 +37,10 @@ SOURCES += \
     PBS/godot/godotexportdialog.cpp \
     PBS/godot/godotexporter.cpp \
     PBS/godot/pbsparser.cpp \
+    PBS/web/webexportdialog.cpp \
+    PBS/web/webexporter.cpp \
+    PBS/web/webplan.cpp \
+    PBS/web/webserver.cpp \
     PBS/editor/pbsdocument.cpp \
     PBS/editor/pbsfileeditor.cpp \
     PBS/editor/pbsimages.cpp \
@@ -190,6 +194,10 @@ HEADERS += \
     PBS/godot/godotexportdialog.h \
     PBS/godot/godotexporter.h \
     PBS/godot/pbsparser.h \
+    PBS/web/webexportdialog.h \
+    PBS/web/webexporter.h \
+    PBS/web/webplan.h \
+    PBS/web/webserver.h \
     PBS/editor/pbsdocument.h \
     PBS/editor/pbsfileeditor.h \
     PBS/editor/pbsimages.h \
@@ -337,6 +345,7 @@ FORMS += \
     PBS/mapencounter/encounterwidget.ui \
     PBS/mapencounter/mapencounterdialog.ui \
     PBS/godot/godotexportdialog.ui \
+    PBS/web/webexportdialog.ui \
     PBS/pbseditor.ui \
     PBS/trainers/trainereditor.ui \
     PBS/trainers/trainerpokemon.ui \
@@ -437,6 +446,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 RESOURCES += \
     PBS/godot/godot.qrc \
+    PBS/web/engine.qrc \
     icons.qrc
 
 SUBDIRS += \

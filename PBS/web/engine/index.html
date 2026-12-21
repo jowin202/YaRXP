@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Essentials Web</title>
+    <script type="module" crossorigin src="./assets/index-B4rjVJxT.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CYXQqVxK.css">
+  </head>
+  <body>
+    <main id="loader">
+      <h1>Essentials&nbsp;Web</h1>
+      <p class="lead">Play RPG Maker XP / Pokémon Essentials games right in your browser, no installation needed.</p>
+      <div id="drop" tabindex="0" hidden>
+        <p><strong>Drop a project folder or ZIP here</strong></p>
+        <p class="hint">The folder that contains <code>Game.ini</code>, <code>Data/</code>, <code>Graphics/</code> … Your files stay on your device.</p>
+        <div class="buttons">
+          <label class="btn">Choose folder<input id="pick-dir" type="file" webkitdirectory multiple hidden /></label>
+          <label class="btn">Choose ZIP<input id="pick-zip" type="file" accept=".zip" hidden /></label>
+        </div>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <div id="worldmap" hidden></div>
+    <div id="game" hidden>
+      <canvas id="screen" width="512" height="384"></canvas>
+      <div id="touch" hidden>
+        <div class="dpad">
+          <button data-b="UP">▲</button><button data-b="LEFT">◀</button><button data-b="RIGHT">▶</button><button data-b="DOWN">▼</button>
+        </div>
+        <div class="ab"><button data-b="ACTION">☰</button><button data-b="BACK">B</button><button data-b="USE">A</button></div>
+      </div>
+      <aside id="dev" hidden>
+        <select id="map-select"></select>
+        <label><input type="checkbox" id="through" /> walk through walls</label>
+        <details><summary>Not implemented yet (<span id="missing-count">0</span>)</summary><ul id="missing"></ul></details>
+      </aside>
+    </div>
+  </body>
+</html>

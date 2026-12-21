@@ -9,6 +9,7 @@
 #include "PBS/mapencounter/mapencounterdialog.h"
 #include "PBS/trainers/trainereditor.h"
 #include "PBS/godot/godotexportdialog.h"
+#include "PBS/web/webexportdialog.h"
 #include "RXIO2/rpgdb.h"
 
 #include <QCloseEvent>
@@ -83,7 +84,8 @@ void PBSEditor::build_tree()
         {"Map Connections", "Connects maps at their edges on a world view (PBS/map_connections.txt). Opens a window."},
         {"Encounters", "Wild encounters per map with a graphical editor (PBS/encounters.txt). Opens a window."},
         {"Trainer Editor (.dat)", "The older trainer editor working on the compiled Data files. Opens a window."},
-        {"Godot Export", "Exports maps, tilesets, PBS data and a playable base project for Godot 4. Opens a window."}};
+        {"Godot Export", "Exports maps, tilesets, PBS data and a playable base project for Godot 4. Opens a window."},
+        {"Web Export", "Plays the game in the browser with Essentials Web: export as a folder or ZIP, local test server with live reload. Opens a window."}};
     for (const auto &tool : tools)
     {
         QTreeWidgetItem *item = new QTreeWidgetItem(group("Tools"), {tool.first});
@@ -180,6 +182,7 @@ void PBSEditor::open_tool(QString name)
     else if (name == "Encounters") tool = new MapEncounterDialog(this->db);
     else if (name == "Trainer Editor (.dat)") tool = new TrainerEditor(this->db);
     else if (name == "Godot Export") tool = new GodotExportDialog(this->db);
+    else if (name == "Web Export") tool = new WebExportDialog(this->db);
     if (tool == nullptr) return;
     tool->setAttribute(Qt::WA_DeleteOnClose);
     tool->show();

@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>WebExportDialog</class>
+ <widget class="QDialog" name="WebExportDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>780</width>
+    <height>880</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Web Export (Essentials Web)</string>
+  </property>
+  <layout class="QVBoxLayout" name="layout_main">
+   <item>
+    <widget class="QLabel" name="label_intro">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="text">
+      <string>Plays the game in the browser (desktop and phone) with the Essentials Web engine: the project files are copied unchanged, the engine reads them in the browser. Do not publish games with Nintendo graphics or music or RPG Maker RTP files.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="group_engine">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="title">
+      <string>Engine</string>
+     </property>
+     <layout class="QGridLayout" name="layout_engine">
+      <item row="0" column="0" colspan="2">
+       <widget class="QLabel" name="label_engine">
+        <property name="text">
+         <string>Built-in:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0" colspan="2">
+       <widget class="QCheckBox" name="check_engine_folder">
+        <property name="text">
+         <string>Use the engine from a folder (e.g. essential-port/engine/dist after &quot;npx vite build&quot;):</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLineEdit" name="edit_engine_folder">
+        <property name="placeholderText">
+         <string>folder with index.html and assets/</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QToolButton" name="button_engine_folder">
+        <property name="text">
+         <string>...</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="group_export">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="title">
+      <string>Export</string>
+     </property>
+     <layout class="QGridLayout" name="layout_export">
+      <item row="0" column="0">
+       <widget class="QLabel" name="label_target">
+        <property name="text">
+         <string>Folder:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="1">
+       <widget class="QLineEdit" name="edit_target">
+        <property name="placeholderText">
+         <string>target folder</string>
+        </property>
+       </widget>
+      </item>
+      <item row="0" column="2">
+       <widget class="QToolButton" name="button_target">
+        <property name="text">
+         <string>...</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="label_kind">
+        <property name="text">
+         <string>Game files:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1" colspan="2">
+       <layout class="QHBoxLayout" name="layout_kind">
+        <item>
+         <widget class="QRadioButton" name="radio_folder">
+          <property name="text">
+           <string>Folder (for your own website)</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QRadioButton" name="radio_zip">
+          <property name="text">
+           <string>One ZIP (e.g. for itch.io)</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacer_kind">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="label_lang">
+        <property name="text">
+         <string>Language:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1" colspan="2">
+       <layout class="QHBoxLayout" name="layout_lang">
+        <item>
+         <widget class="QComboBox" name="combo_lang"/>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_lang_hint">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="text">
+           <string>of the engine's menus and battle texts (players can change it in the options)</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacer_lang">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item row="3" column="0" colspan="3">
+       <layout class="QHBoxLayout" name="layout_export_buttons">
+        <item>
+         <widget class="QPushButton" name="button_export">
+          <property name="text">
+           <string>Export</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_open">
+          <property name="text">
+           <string>Open Folder</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacer_export">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="group_midi">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="title">
+      <string>Music (MIDI)</string>
+     </property>
+     <layout class="QVBoxLayout" name="layout_midi">
+      <item>
+       <widget class="QLabel" name="label_midi">
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="openExternalLinks">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QGridLayout" name="layout_midi_paths">
+          <item row="0" column="0">
+           <widget class="QLabel" name="label_fluidsynth">
+            <property name="text">
+             <string>fluidsynth:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QLineEdit" name="edit_fluidsynth"/>
+          </item>
+          <item row="0" column="2">
+           <widget class="QToolButton" name="button_fluidsynth">
+            <property name="text">
+             <string>...</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="label_ffmpeg">
+            <property name="text">
+             <string>ffmpeg:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QLineEdit" name="edit_ffmpeg"/>
+          </item>
+          <item row="1" column="2">
+           <widget class="QToolButton" name="button_ffmpeg">
+            <property name="text">
+             <string>...</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="label_soundfont">
+            <property name="text">
+             <string>SoundFont:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QLineEdit" name="edit_soundfont"/>
+          </item>
+          <item row="2" column="2">
+           <widget class="QToolButton" name="button_soundfont">
+            <property name="text">
+             <string>...</string>
+            </property>
+           </widget>
+          </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="group_test">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="title">
+      <string>Test in the browser (local server, only on this computer)</string>
+     </property>
+     <layout class="QVBoxLayout" name="layout_test">
+      <item>
+       <layout class="QHBoxLayout" name="layout_test_buttons">
+        <item>
+         <widget class="QPushButton" name="button_play">
+          <property name="toolTip">
+           <string>Plays the saved project files directly, without exporting</string>
+          </property>
+          <property name="text">
+           <string>Play Project</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_play_export">
+          <property name="toolTip">
+           <string>Plays the exported web version from the target folder</string>
+          </property>
+          <property name="text">
+           <string>Play Export</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="button_stop">
+          <property name="text">
+           <string>Stop</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="spacer_test">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="check_watch">
+        <property name="text">
+         <string>Watch the project: reload the browser when files change (e.g. after saving), the game continues at the same spot</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="check_reexport">
+        <property name="text">
+         <string>Also export the target folder again on every change</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="label_url">
+        <property name="openExternalLinks">
+         <bool>true</bool>
+        </property>
+        <property name="textInteractionFlags">
+         <set>Qt::TextBrowserInteraction</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QPlainTextEdit" name="text_log">
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>90</height>
+      </size>
+     </property>
+     <property name="readOnly">
+      <bool>true</bool>
+     </property>
+     <property name="maximumBlockCount">
+      <number>2000</number>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QProgressBar" name="progress">
+     <property name="value">
+      <number>0</number>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="layout_bottom">
+     <item>
+      <spacer name="spacer_bottom">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="button_close">
+       <property name="text">
+        <string>Close</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
