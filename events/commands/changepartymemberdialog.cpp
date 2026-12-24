@@ -8,8 +8,9 @@ ChangePartyMemberDialog::ChangePartyMemberDialog(RPGDB *db, QJsonArray parameter
     ui(new Ui::ChangePartyMemberDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     db->fill_combo(this->ui->comboBox, RPGDB::ACTORS, true, 3);
-    this->ui->comboBox->setCurrentIndex(parameters.at(0).toInt()-1);
+    RPGDB::select_id(this->ui->comboBox, parameters.at(0).toInt());
     if (parameters.at(1).toInt() == 0)
         this->ui->radio_add->setChecked(true);
     if (parameters.at(1).toInt() == 1)

@@ -6,6 +6,7 @@ SelfSwitchDialog::SelfSwitchDialog(QJsonArray parameters, QWidget *parent) :
     ui(new Ui::SelfSwitchDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     if (parameters.at(0).toString() == "A")
         this->ui->comboBox->setCurrentIndex(0);

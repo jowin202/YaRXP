@@ -5,6 +5,8 @@
 #include <QKeyEvent>
 #include <QJsonArray>
 
+class QRadioButton;
+
 namespace Ui {
 class WeatherDialog;
 }
@@ -34,6 +36,9 @@ private slots:
 
 private:
     Ui::WeatherDialog *ui;
+    //a weather type beyond RMXP's four (Pokémon Essentials: 4-8), kept on OK
+    QRadioButton *radio_other = nullptr;
+    int other_type = 0;
 };
 
 #endif // WEATHERDIALOG_H

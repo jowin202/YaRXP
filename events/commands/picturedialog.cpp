@@ -9,6 +9,7 @@ PictureDialog::PictureDialog(RPGDB *db, int code, QJsonArray parameters, QWidget
     ui(new Ui::PictureDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->code = code;
     this->db = db; //image dialog

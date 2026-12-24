@@ -13,6 +13,13 @@ public:
     explicit UndoDB(QObject *parent = nullptr);
     void push(int map, QJsonObject obj, bool isFirst = false);
     QJsonObject pop(int map);
+    //an operation that ended where it started: its step is not needed
+    void drop_if_top(int map, const QJsonObject &obj)
+    {
+        auto it = this->maps.find(map);
+        if (it != this->maps.end() && it->size() > 1 && it->last() == obj)
+            it->pop();
+    }
     void clear() { this->maps.clear(); }
     void clear(int map) { this->maps.remove(map); }
 

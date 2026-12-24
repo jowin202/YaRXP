@@ -81,23 +81,19 @@ MapView::MapView(QWidget *parent) : QGraphicsView(parent)
 
 void MapView::set_mode(int mode)
 {
-    if (this->opt.mode == SELECT && mode != SELECT && this->select_rectangle != 0)
-    {
-        //restore select rectangle to map
-        this->select_rectangle->save_to_map();
-    }
+    if (mode != SELECT)
+        this->commit_selection(); //restore select rectangle to map
+    bool changed = this->opt.mode != mode;
     this->opt.mode = mode;
     this->redraw();
+    if (changed)
+        emit mode_changed(mode);
 }
 
 void MapView::set_map(int id)
 {
-    //do not delete selection when changing map
-    if (this->opt.mode == SELECT && this->select_rectangle != 0)
-    {
-        //restore select rectangle to map
-        this->select_rectangle->save_to_map();
-    }
+    //do not delete selection when changing map: put it down in the map it belongs to
+    this->commit_selection();
     this->mc.setMap(id);
     this->redraw();
     this->undo.push(mc.get_current_map_id(),mc.current_map()->object(), true); //isFirst=true (only first load)
@@ -142,7 +138,7 @@ void MapView::set_current_and_below(bool val)
 
 void MapView::set_brush(QList<int> data)
 {
-    if (this->opt.mode != PEN)
+    if (this->opt.mode != PEN && this->opt.mode != FLOOD) //flood fill keeps its mode, the brush is what it fills with
         this->set_mode(PEN);
     this->brush = data;
     this->rectangle_offset = QPoint(0,0);
@@ -195,9 +191,9 @@ void MapView::mouseMoveEvent(QMouseEvent *event)
 
     emit mouse_over_coordinates(pos.x(), pos.y());
 
-    if (opt.mode == PEN && this->rectangle != 0)
+    if ((opt.mode == PEN || opt.mode == FLOOD) && this->rectangle != 0)
     {
-        if (this->left_button_clicked)
+        if (this->left_button_clicked && opt.mode == PEN)
         {
             QPoint rel_pos = pos - this->draw_from_pos;
             this->mc.put_elements_from_list(pos+rectangle_offset, rel_pos, this->brush, this->opt.layer, this->opt.layer);
@@ -237,6 +233,19 @@ void MapView::mouseMoveEvent(QMouseEvent *event)
     }
 }
 
+void MapView::paintEvent(QPaintEvent *event)
+{
+    //the tiles use the map data, the events and the start position looked up
+    //once here (each tile looked them up again: a scan of all events per tile)
+    opt.has_tiles = mc.paint_data(&opt.values, &opt.width, &opt.height);
+    opt.event_tiles = (opt.mode == EVENT) ? mc.event_tiles() : QSet<int>();
+    opt.party_start = mc.party_start();
+    opt.cached = true;
+    QGraphicsView::paintEvent(event);
+    opt.cached = false;
+    opt.values = QJsonArray(); //no reference to the data between paints (copy on write)
+}
+
 void MapView::mousePressEvent(QMouseEvent *event)
 {
     if (!mc.current_map_is_valid()) return;
@@ -247,14 +256,23 @@ void MapView::mousePressEvent(QMouseEvent *event)
     if (opt.mode == SELECT && event->button() == Qt::RightButton)
         this->set_mode(PEN); //jump to pen if right click
 
-    if (opt.mode == PEN)
+    if (opt.mode == PEN || opt.mode == FLOOD)
     {
         if (mapToScene(event->pos()).x() <= 0 || mapToScene(event->pos()).x() >= 32*mc.get_width()) return;
         if (mapToScene(event->pos()).y() <= 0 || mapToScene(event->pos()).y() >= 32*mc.get_height()) return;
 
         if (this->rectangle == 0)
             return;
-        if (event->button() == Qt::LeftButton)
+        if (event->button() == Qt::LeftButton && opt.mode == FLOOD)
+        {
+            QJsonObject before = mc.current_map()->object();
+            if (this->mc.flood_fill(pos, this->brush, this->opt.layer))
+            {
+                this->undo.push(mc.get_current_map_id(), before);
+                this->scene()->update();
+            }
+        }
+        else if (event->button() == Qt::LeftButton)
         {
             this->left_button_clicked = true;
             this->draw_from_pos = pos;
@@ -284,10 +302,8 @@ void MapView::mousePressEvent(QMouseEvent *event)
         }
         else if (this->select_rectangle != 0)
         {
-            //kill rectangle
-            this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
-            this->select_rectangle->save_to_map();
-            this->kill_select_rectangle();
+            //put down (the undo step was made when the tiles were lifted)
+            this->commit_selection();
         }
 
         if (this->select_rectangle == 0)
@@ -337,7 +353,7 @@ void MapView::mouseReleaseEvent(QMouseEvent *event)
         this->right_button_clicked = false;
 
 
-    if (opt.mode == PEN && event->button() == Qt::RightButton)
+    if ((opt.mode == PEN || opt.mode == FLOOD) && event->button() == Qt::RightButton)
     {
         //then check if pos is valid, not for selection
         if (mapToScene(event->pos()).x() <= 0 || mapToScene(event->pos()).x() >= 32*mc.get_width()) return;
@@ -352,13 +368,21 @@ void MapView::mouseReleaseEvent(QMouseEvent *event)
     else if (opt.mode == SELECT && this->select_rectangle != 0 && this->select_mouse_button_pressed)
     {
         this->select_mouse_button_pressed = false;
-        if (!is_moving)
+        if (!is_moving && this->select_rectangle->size().isEmpty())
+        {
+            //a click without dragging selects nothing (it only put down the selection before)
+            this->kill_select_rectangle();
+        }
+        else if (!is_moving)
         {
             //selection rectangle
             QPoint topleft = QPoint(this->select_rectangle->x()/32, this->select_rectangle->y()/32);
 
             this->select_rectangle->set_brush(this->mc.get_elements_in_rectangle(QRect(topleft,this->select_rectangle->size()),0,2), &this->opt);
             this->select_rectangle->update();
+            //the tiles are lifted out of the map: undo goes back to before the selection
+            //(moving, deleting, putting down are one step together)
+            this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
             this->mc.delete_elements_in_rectangle(QRect(topleft,this->select_rectangle->size()),0,2);
         }
         this->is_moving = false;
@@ -462,7 +486,7 @@ void MapView::redraw()
     }
     this->scene()->setSceneRect(0,0,32*mc.get_width(),32*mc.get_height());
 
-    if (opt.mode == PEN)
+    if (opt.mode == PEN || opt.mode == FLOOD)
     {
         this->rectangle_offset = QPoint(0,0);
         int w = 1;
@@ -487,12 +511,7 @@ QJsonObject MapView::export_map_json(int map_id)
     }
 
     //a floating selection is not part of the map data yet
-    if (this->select_rectangle != 0)
-    {
-        this->select_rectangle->save_to_map();
-        this->kill_select_rectangle();
-        this->scene()->update();
-    }
+    this->commit_selection();
     return mc.current_map()->object();
 }
 

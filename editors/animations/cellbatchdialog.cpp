@@ -6,6 +6,7 @@ CellBatchDialog::CellBatchDialog(int max_frames, QWidget *parent) :
     ui(new Ui::CellBatchDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->spin_frames_from->setMaximum(max_frames);
     this->ui->spin_frames_to->setMaximum(max_frames);
     this->ui->spin_frames_to->setValue(max_frames);

@@ -6,6 +6,7 @@ RadioDialog::RadioDialog(QWidget *parent, int code, bool left) :
     ui(new Ui::RadioDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     if (code == 134)
         this->setWindowTitle("Change Save Access");

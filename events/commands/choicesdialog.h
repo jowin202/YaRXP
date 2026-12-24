@@ -33,6 +33,7 @@ private slots:
 
 private:
     Ui::ChoicesDialog *ui;
+    QJsonArray parameters; //kept on OK beyond choices and cancel (other tools add some)
 };
 
 #endif // CHOICESDIALOG_H

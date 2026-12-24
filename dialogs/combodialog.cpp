@@ -7,6 +7,7 @@ ComboDialog::ComboDialog(QWidget *parent) :
     ui(new Ui::ComboDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 }
 
 ComboDialog::~ComboDialog()

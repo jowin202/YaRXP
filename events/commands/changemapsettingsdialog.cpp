@@ -9,6 +9,7 @@ ChangeMapSettingsDialog::ChangeMapSettingsDialog(RPGDB *db, QJsonArray parameter
     ui(new Ui::ChangeMapSettingsDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->db = db;
     if (parameters.at(0).toInt() == 0)

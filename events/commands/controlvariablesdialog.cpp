@@ -9,6 +9,7 @@ ControlVariablesDialog::ControlVariablesDialog(RPGDB *db, RPGMapController *mc, 
     ui(new Ui::ControlVariablesDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->widget_variable->setVariableWidget(db);
     this->ui->widget_var->setVariableWidget(db);
 
@@ -84,12 +85,12 @@ ControlVariablesDialog::ControlVariablesDialog(RPGDB *db, RPGMapController *mc, 
     else if (parameters.at(3).toInt() == 3)
     {
         this->ui->radio_item->setChecked(true);
-        this->ui->combo_item->setCurrentIndex(parameters.at(4).toInt()-1);
+        RPGDB::select_id(this->ui->combo_item, parameters.at(4).toInt());
     }
     else if (parameters.at(3).toInt() == 4)
     {
         this->ui->radio_actor->setChecked(true);
-        this->ui->combo_actor->setCurrentIndex(parameters.at(4).toInt()-1);
+        RPGDB::select_id(this->ui->combo_actor, parameters.at(4).toInt());
         this->ui->combo_actor_param->setCurrentIndex(parameters.at(5).toInt());
     }
     else if (parameters.at(3).toInt() == 5)
@@ -101,11 +102,7 @@ ControlVariablesDialog::ControlVariablesDialog(RPGDB *db, RPGMapController *mc, 
     else if (parameters.at(3).toInt() == 6)
     {
         this->ui->radio_character->setChecked(true);
-        for (int i = 0; i < this->ui->combo_character->count(); i++)
-        {
-            if (this->ui->combo_character->itemData(i).toInt() == parameters.at(4).toInt())
-                this->ui->combo_character->setCurrentIndex(i);
-        }
+        RPGDB::select_event(this->ui->combo_character, parameters.at(4).toInt());
         this->ui->combo_character_param->setCurrentIndex(parameters.at(5).toInt());
     }
     else if (parameters.at(3).toInt() == 7)

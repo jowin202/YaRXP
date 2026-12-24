@@ -7,6 +7,7 @@ ShopGoodsDialog::ShopGoodsDialog(RPGDB *db, int type, int current, QWidget *pare
     ui(new Ui::ShopGoodsDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     db->fill_combo(this->ui->combo_item, RPGDB::ITEMS, true, 3);
     db->fill_combo(this->ui->combo_weapon, RPGDB::WEAPONS, true, 3);
     db->fill_combo(this->ui->combo_armor, RPGDB::ARMORS, true, 3);
@@ -14,17 +15,17 @@ ShopGoodsDialog::ShopGoodsDialog(RPGDB *db, int type, int current, QWidget *pare
     if (type == 0)
     {
         this->ui->radio_item->setChecked(true);
-        this->ui->combo_item->setCurrentIndex(current-1);
+        RPGDB::select_id(this->ui->combo_item, current);
     }
     else if (type == 1)
     {
         this->ui->radio_weapon->setChecked(true);
-        this->ui->combo_weapon->setCurrentIndex(current-1);
+        RPGDB::select_id(this->ui->combo_weapon, current);
     }
     else if (type == 2)
     {
         this->ui->radio_armor->setChecked(true);
-        this->ui->combo_armor->setCurrentIndex(current-1);
+        RPGDB::select_id(this->ui->combo_armor, current);
     }
 }
 

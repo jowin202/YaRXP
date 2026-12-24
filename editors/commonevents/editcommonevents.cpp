@@ -35,7 +35,14 @@ void EditCommonEvents::setEC(RPGEditorController *ec)
     connect(this->ui->switch_widget->get_combo(), &QComboBox::currentIndexChanged, this, [=](int val){ this->ec->obj_set_jsonvalue(RPGDB::COMMONEVENTS, "@switch_id", val+1);});
 
     if (this->ecl == 0)
+    {
         this->ecl = new RPGEventListController(ec->get_db()->mc, this->ui->list);
+        connect(this->ui->button_add_command, &QPushButton::clicked, this->ecl, &RPGEventListController::insert_command);
+        //edits of the list go into the common event
+        connect(this->ecl, &RPGEventListController::changed, this, [=]() {
+            this->ec->obj_set_jsonvalue(RPGDB::COMMONEVENTS, "@list", this->ecl->get_list());
+        });
+    }
 
 }
 

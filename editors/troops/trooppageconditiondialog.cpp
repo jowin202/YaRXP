@@ -11,6 +11,7 @@ TroopPageConditionDialog::TroopPageConditionDialog(RPGEditorController *ec, QWid
     ui(new Ui::TroopPageConditionDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->ec = ec;
     this->ui->widget_switch->setSwitchWidget(ec->get_db());

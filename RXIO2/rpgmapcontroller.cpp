@@ -4,6 +4,8 @@
 
 #include "fileopener.h"
 
+#include <QPainter>
+
 RPGMapController::RPGMapController(QObject *parent)
     : QObject{parent}
 {
@@ -20,12 +22,18 @@ void RPGMapController::setMap(int id, bool load_images)
         QJsonObject tileset = this->db->get_tileset_by_id(this->get_jsonvalue("@tileset_id").toInt());
         if (load_images)
         {
+            //premultiplied: the format QPainter draws fastest (a palette PNG would
+            //be converted again for every tile)
             this->tileset_image = FileOpener(db->tileset_dir,tileset.value("@tileset_name").toString()).get_image();
+            if (!this->tileset_image.isNull())
+                this->tileset_image.convertTo(QImage::Format_ARGB32_Premultiplied);
 
             QJsonArray autotile_names = tileset.value("@autotile_names").toArray();
             for (int i = 0; i < 7; i++)
             {
                 this->autotiles[i] = Autotileset(FileOpener(db->autotiles_dir, autotile_names.at(i).toString()).get_image()).get_full_tileset();
+                if (!this->autotiles[i].isNull())
+                    this->autotiles[i].convertTo(QImage::Format_ARGB32_Premultiplied);
             }
         }
     }
@@ -40,37 +48,46 @@ void RPGMapController::setMap(int id, bool load_images)
 
 int RPGMapController::get_autotile_nn(QPoint pos, int layer)
 {
-    if (doc == 0 || this->tileset_image.isNull()) return 0;
-    QJsonArray data = this->get_jsonvalue("@data").toObject().value("values").toArray();
-    int id = data.at(this->array_position(pos,layer)).toInt();
+    if (doc == 0) return 0;
+    return this->autotile_nn(this->get_jsonvalue("@data").toObject().value("values").toArray(), pos, layer, this->get_width(), this->get_height());
+}
+
+//which of the 8 neighbours are the same autotile (outside of the map counts as same)
+int RPGMapController::autotile_nn(const QJsonArray &data, QPoint pos, int layer, int width, int height)
+{
+    if (this->tileset_image.isNull()) return 0;
+    auto at = [&](int x, int y) { return data.at(x + y * width + width * height * layer).toInt(); };
+    int id = at(pos.x(), pos.y());
 
     if (id >= 384) return 0;
     int autotile_id = id/48;
+    int x = pos.x();
+    int y = pos.y();
 
     int res = 0;
 
-    if (pos.x() == 0 || pos.y() == 0 || data.at(array_position(QPoint(pos.x()-1,pos.y()-1),layer)).toInt()/48 == autotile_id)
+    if (x == 0 || y == 0 || at(x-1, y-1)/48 == autotile_id)
         res |= 0x01;
 
-    if (pos.x() == this->get_width()-1 || pos.y() == 0 || data.at(array_position(QPoint(pos.x()+1,pos.y()-1),layer)).toInt()/48 == autotile_id)
+    if (x == width-1 || y == 0 || at(x+1, y-1)/48 == autotile_id)
         res |= 0x02;
 
-    if (pos.x() == this->get_width()-1 || pos.y() == this->get_height()-1 || data.at(array_position(QPoint(pos.x()+1,pos.y()+1),layer)).toInt()/48 == autotile_id)
+    if (x == width-1 || y == height-1 || at(x+1, y+1)/48 == autotile_id)
         res |= 0x04;
 
-    if (pos.x() == 0 || pos.y() == this->get_height()-1 || data.at(array_position(QPoint(pos.x()-1,pos.y()+1),layer)).toInt()/48 == autotile_id)
+    if (x == 0 || y == height-1 || at(x-1, y+1)/48 == autotile_id)
         res |= 0x08;
 
-    if (pos.x() == 0 || data.at(array_position(QPoint(pos.x()-1,pos.y()),layer)).toInt()/48 == autotile_id)
+    if (x == 0 || at(x-1, y)/48 == autotile_id)
         res |= 0x10;
 
-    if (pos.y() == 0 || data.at(array_position(QPoint(pos.x(),pos.y()-1),layer)).toInt()/48 == autotile_id)
+    if (y == 0 || at(x, y-1)/48 == autotile_id)
         res |= 0x20;
 
-    if (pos.x() == this->get_width()-1 || data.at(array_position(QPoint(pos.x()+1,pos.y()),layer)).toInt()/48 == autotile_id)
+    if (x == width-1 || at(x+1, y)/48 == autotile_id)
         res |= 0x40;
 
-    if (pos.y() == this->get_height()-1 || data.at(array_position(QPoint(pos.x(),pos.y()+1),layer)).toInt()/48 == autotile_id)
+    if (y == height-1 || at(x, y+1)/48 == autotile_id)
         res |= 0x80;
 
     return res;
@@ -86,7 +103,7 @@ QImage RPGMapController::get_tile_from_pos(QPoint pos, int layer)
 
 QImage RPGMapController::get_tile_from_id(int id)
 {
-    if (id >= 0 && id < 48)
+    if (id < 48)
         return QImage(); //empty tile (ids 1-47 are not used)
     if (id < 0x0180)
     {
@@ -104,6 +121,51 @@ QImage RPGMapController::get_tile_from_id(int id)
     if (x < 0 || y < 0 || this->tileset_image.isNull())
         return QImage();
     return this->tileset_image.copy(32*x, 32*y, 32, 32);
+}
+
+bool RPGMapController::paint_data(QJsonArray *values, int *width, int *height)
+{
+    if (doc == 0 || this->tileset_image.isNull()) return false;
+    const QJsonObject map = doc->object();
+    *width = map.value(QLatin1String("@width")).toInt();
+    *height = map.value(QLatin1String("@height")).toInt();
+    *values = map.value(QLatin1String("@data")).toObject().value(QLatin1String("values")).toArray();
+    return true;
+}
+
+void RPGMapController::draw_tile(QPainter *painter, int id) const
+{
+    if (id < 48)
+        return; //empty tile (ids 1-47 are not used)
+    if (id < 0x0180)
+    {
+        int n = id % 48;
+        painter->drawImage(QPoint(0, 0), this->autotiles[id / 48 - 1], QRect((n % 8) * 32, (n / 8) * 32, 32, 32));
+        return;
+    }
+    id -= 0x0180;
+    painter->drawImage(QPoint(0, 0), this->tileset_image, QRect(32 * (id % 8), 32 * (id / 8), 32, 32));
+}
+
+QSet<int> RPGMapController::event_tiles()
+{
+    QSet<int> result;
+    if (doc == 0) return result;
+    const QJsonObject events = this->get_jsonvalue("@events").toObject();
+    for (auto it = events.constBegin(); it != events.constEnd(); ++it)
+    {
+        if (!it.value().isObject()) continue; //"RXClass"
+        const QJsonObject event = it.value().toObject();
+        result.insert(event.value(QLatin1String("@x")).toInt() + event.value(QLatin1String("@y")).toInt() * 65536);
+    }
+    return result;
+}
+
+QPoint RPGMapController::party_start()
+{
+    if (db == nullptr || current_map_id <= 0 || db->get_start_map_id() != current_map_id)
+        return QPoint(-1, -1);
+    return db->get_start_pos();
 }
 
 QJsonObject RPGMapController::event_on_pos(QPoint pos)
@@ -224,14 +286,23 @@ void RPGMapController::delete_elements_in_rectangle(QRect rect, int fromlayer, i
 void RPGMapController::put_elements_from_list(QPoint pos, QPoint rel_pos, QList<int> list, int fromlayer, int tolayer)
 {
     if (doc == 0) return;
-    QJsonArray values = this->doc->object().value("@data").toObject().value("values").toArray();
     if (list.length() <= 2) return;
 
-    int width = list.first(); list.pop_front();
-    int height = list.first(); list.pop_front();
+    int width = list.at(0);
+    int height = list.at(1);
     int xr = rel_pos.x();
     int yr = rel_pos.y();
+    int map_width = this->get_width();
+    int map_height = this->get_height();
+    if (width <= 0 || height <= 0) return;
 
+    //the tile data is taken out of the map while it changes: it is only copied
+    //if something else shares it (an undo step), not for every step of a stroke
+    QJsonObject obj = this->doc->object();
+    this->doc->setObject(QJsonObject());
+    QJsonObject data_obj = obj.take("@data").toObject();
+    QJsonArray values = data_obj.take("values").toArray();
+    auto index = [&](QPoint p, int l) { return p.x() + p.y() * map_width + map_width * map_height * l; };
 
     for (int l = fromlayer; l <= tolayer; l++)
     {
@@ -240,9 +311,9 @@ void RPGMapController::put_elements_from_list(QPoint pos, QPoint rel_pos, QList<
             for (int x = 0; x < width; x++)
             {
                 QPoint pos_on_map = pos + QPoint(x,y);
-                if (pos_on_map.x() >= this->get_width() || pos_on_map.x() < 0) continue;
-                if (pos_on_map.y() >= this->get_height() || pos_on_map.y() < 0) continue;
-                int pos_in_array = array_position(pos_on_map,l);
+                if (pos_on_map.x() >= map_width || pos_on_map.x() < 0) continue;
+                if (pos_on_map.y() >= map_height || pos_on_map.y() < 0) continue;
+                int pos_in_array = index(pos_on_map,l);
 
                 //thx to MW
                 int xe = (x+xr)%width;
@@ -250,19 +321,15 @@ void RPGMapController::put_elements_from_list(QPoint pos, QPoint rel_pos, QList<
                 if (xe < 0) xe += width;
                 if (ye < 0) ye += height;
 
-                values[pos_in_array] = list[ xe + width*ye + width*height*(l-fromlayer)];
+                int element = 2 + xe + width*ye + width*height*(l-fromlayer);
+                if (pos_in_array < values.count() && element < list.count())
+                    values[pos_in_array] = list.at(element);
             }
         }
     }
 
-    QJsonObject obj = this->doc->object();
-    QJsonObject data_obj = this->doc->object().value("@data").toObject();
-    data_obj.insert("values", values);
-    obj.insert("@data", data_obj);
-    this->doc->setObject(obj);
-
-
     //fix autotiles
+    //(the corrections keep the kind of an autotile, so the order does not matter)
     for (int l = fromlayer; l <= tolayer; l++)
     {
         for (int y = -1; y <= height; y++)
@@ -270,27 +337,103 @@ void RPGMapController::put_elements_from_list(QPoint pos, QPoint rel_pos, QList<
             for (int x = -1; x <= width; x++)
             {
                 QPoint pos_on_map = pos + QPoint(x,y);
-                if (pos_on_map.x() >= this->get_width() || pos_on_map.x() < 0) continue;
-                if (pos_on_map.y() >= this->get_height() || pos_on_map.y() < 0) continue;
-                int pos_in_array = array_position(pos_on_map,l);
+                if (pos_on_map.x() >= map_width || pos_on_map.x() < 0) continue;
+                if (pos_on_map.y() >= map_height || pos_on_map.y() < 0) continue;
+                int pos_in_array = index(pos_on_map,l);
+                if (pos_in_array >= values.count()) continue;
 
-                if (values[pos_in_array].toInt() >= 384 || values[pos_in_array].toInt() < 48)
-                    values[pos_in_array] = values[pos_in_array].toInt();
-                else
+                int id = values.at(pos_in_array).toInt();
+                if (id >= 48 && id < 384)
                 {
-                    int autotile_correction = Autotileset().get_id_by_neighbourhood(this->get_autotile_nn(pos_on_map, l));
-                    values[pos_in_array]= values[pos_in_array].toInt()/48 * 48 + autotile_correction;
+                    int autotile_correction = Autotileset::get_id_by_neighbourhood(this->autotile_nn(values, pos_on_map, l, map_width, map_height));
+                    values[pos_in_array] = id/48 * 48 + autotile_correction;
                 }
             }
         }
     }
 
-
-    obj = this->doc->object();
-    data_obj = this->doc->object().value("@data").toObject();
     data_obj.insert("values", values);
     obj.insert("@data", data_obj);
     this->doc->setObject(obj);
+}
+
+bool RPGMapController::flood_fill(QPoint pos, QList<int> brush, int layer)
+{
+    if (doc == 0 || brush.length() <= 2) return false;
+    int w = this->get_width();
+    int h = this->get_height();
+    int bw = brush.at(0);
+    int bh = brush.at(1);
+    if (pos.x() < 0 || pos.y() < 0 || pos.x() >= w || pos.y() >= h) return false;
+    if (bw <= 0 || bh <= 0 || brush.length() < 2 + bw * bh) return false;
+
+    QJsonObject obj = this->doc->object();
+    QJsonObject data_obj = obj.value("@data").toObject();
+    QJsonArray values = data_obj.value("values").toArray();
+    int base = w * h * layer;
+    if (layer < 0 || base + w * h > values.count()) return false;
+
+    //autotiles by their kind (all shapes), other tiles by id
+    auto kind = [](int id) { return (id >= 48 && id < 384) ? -1 - id / 48 : id; };
+    int target = kind(values.at(base + pos.x() + pos.y() * w).toInt());
+    bool same = true;
+    for (int i = 0; i < bw * bh; i++)
+        same = same && kind(brush.at(2 + i)) == target;
+    if (same) return false;
+
+    //the area: neighbours left, right, up, down of the same kind
+    QVector<bool> in_area(w * h, false);
+    QVector<int> todo = { pos.x() + pos.y() * w };
+    QVector<int> area;
+    in_area[todo.first()] = true;
+    while (!todo.isEmpty())
+    {
+        int i = todo.takeLast();
+        area.append(i);
+        int x = i % w;
+        int y = i / w;
+        const QPoint next[4] = { QPoint(x-1,y), QPoint(x+1,y), QPoint(x,y-1), QPoint(x,y+1) };
+        for (const QPoint &n : next)
+        {
+            if (n.x() < 0 || n.y() < 0 || n.x() >= w || n.y() >= h) continue;
+            int j = n.x() + n.y() * w;
+            if (in_area[j] || kind(values.at(base + j).toInt()) != target) continue;
+            in_area[j] = true;
+            todo.append(j);
+        }
+    }
+
+    //the brush, repeated from the clicked tile
+    for (int i : area)
+    {
+        int bx = ((i % w - pos.x()) % bw + bw) % bw;
+        int by = ((i / w - pos.y()) % bh + bh) % bh;
+        values[base + i] = brush.at(2 + bx + by * bw);
+    }
+
+    //autotiles in the area and next to it
+    QVector<bool> fix(w * h, false);
+    for (int i : area)
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int x = i % w + dx;
+                int y = i / w + dy;
+                if (x >= 0 && y >= 0 && x < w && y < h)
+                    fix[x + y * w] = true;
+            }
+    for (int i = 0; i < w * h; i++)
+    {
+        if (!fix.at(i)) continue;
+        int id = values.at(base + i).toInt();
+        if (id >= 48 && id < 384)
+            values[base + i] = id / 48 * 48 + Autotileset::get_id_by_neighbourhood(this->autotile_nn(values, QPoint(i % w, i / w), layer, w, h));
+    }
+
+    data_obj.insert("values", values);
+    obj.insert("@data", data_obj);
+    this->doc->setObject(obj);
+    return true;
 }
 
 void RPGMapController::shift_map(int xtiles, int ytiles)
@@ -363,55 +506,25 @@ void RPGMapController::set_size(int xtiles, int ytiles)
 
 
 
-    QJsonArray values = this->doc->object().value("@data").toObject().value("values").toArray();
-    for (int layer = 2; layer >= 0; layer--)
-    {
-        for (int y = this->get_height()-1; y >= 0; y--)
-        {
-            for (int x = this->get_width(); x < xtiles; x++)
-            {
-                values.insert(array_position(QPoint(this->get_width(),y),layer),0);
-            }
-        }
-        for (int y = this->get_height()-1; y >= 0; y--)
-        {
-            for (int x = xtiles; x < this->get_width(); x++)
-            {
-                values.removeAt(array_position(QPoint(xtiles,y),layer));
-            }
-        }
-    }
-
+    //one pass over the data: the tiles keep their x and y, new tiles are empty
+    //(inserting and removing the values one by one was quadratic in the map size)
     QJsonObject obj = this->doc->object();
-    obj.insert("@width", xtiles);
-    this->doc->setObject(obj);
-    //xtiles has to be saved as width because array_position() and get_width() use it from there
+    QJsonObject data_obj = obj.value("@data").toObject();
+    const int width = obj.value("@width").toInt();
+    const int height = obj.value("@height").toInt();
+    const int layers = data_obj.contains("z") ? data_obj.value("z").toInt() : 3;
+    const QJsonArray old_values = data_obj.take("values").toArray();
+    QJsonArray values;
+    for (int layer = 0; layer < layers; layer++)
+        for (int y = 0; y < ytiles; y++)
+            for (int x = 0; x < xtiles; x++)
+                values.append((x < width && y < height) ? old_values.at(x + y * width + layer * width * height).toInt() : 0);
 
-    //new loop for y
-    for (int layer = 2; layer >= 0; layer--)
-    {
-        for (int x = 0; x < this->get_width(); x++)
-        {
-            for (int y = this->get_height(); y < ytiles; y++)
-            {
-                values.insert(array_position(QPoint(x,this->get_height()),layer),0);
-            }
-        }
-        for (int x = this->get_width()-1; x >= 0; x--)
-        {
-            for (int y = ytiles; y < this->get_height(); y++)
-            {
-                values.removeAt(array_position(QPoint(x,ytiles),layer));
-            }
-        }
-    }
-
-    obj = this->doc->object();
-    QJsonObject data_obj = this->doc->object().value("@data").toObject();
     data_obj.insert("values", values);
     data_obj.insert("x", xtiles);
     data_obj.insert("y", ytiles);
     obj.insert("@data", data_obj);
+    obj.insert("@width", xtiles);
     obj.insert("@height", ytiles);
     this->doc->setObject(obj);
 }

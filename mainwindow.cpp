@@ -72,6 +72,15 @@ MainWindow::MainWindow(QWidget *parent)
     this->viewgroup->addAction(this->ui->actionCurrent_Layers_and_below);
     this->viewgroup->addAction(this->ui->actionAll_Layers);
 
+    //the toolbar follows the mode of the map view
+    connect(this->ui->mapView, &MapView::mode_changed, this, [=](int mode) {
+        QAction *action = mode == MapView::SELECT ? this->ui->actionSelect
+                        : mode == MapView::EVENT ? this->ui->actionEvents
+                        : mode == MapView::FLOOD ? this->ui->actionFlood_Fill
+                        : this->ui->actionPen;
+        action->setChecked(true);
+    });
+
     this->ui->actionLayer1->setChecked(true);
     this->ui->actionPen->setChecked(true);
     this->ui->actionAll_Layers->setChecked(true);
@@ -141,6 +150,7 @@ bool MainWindow::open_in_new_instance(QString project_path)
 
 bool MainWindow::save_project()
 {
+    this->ui->mapView->commit_selection(); //lifted tiles are not in the map data otherwise
     try
     {
         this->db.save_project();
@@ -156,6 +166,7 @@ bool MainWindow::save_project()
 
 bool MainWindow::maybe_save()
 {
+    this->ui->mapView->commit_selection();
     if (!this->db.is_modified())
         return true;
 
@@ -382,7 +393,8 @@ void MainWindow::on_actionSet_Starting_Position_triggered()
 
 void MainWindow::on_actionFlood_Fill_triggered()
 {
-    //this->ui->map_label->set_mode(MapWidget::FLOOD);
+    //click: fill the area of equal tiles with the brush (of the tileset), right click picks tiles like the pen
+    this->ui->mapView->set_mode(MapView::FLOOD);
 }
 
 

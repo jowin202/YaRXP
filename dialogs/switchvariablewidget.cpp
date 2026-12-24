@@ -83,5 +83,15 @@ void SwitchVariableWidget::setValue_from_dialog(int value)
 
 void SwitchVariableWidget::setValue(int value)
 {
-    this->ui->comboBox->setCurrentIndex(value-1);
+    //an id beyond the names (a project with fewer names than used ids) is kept:
+    //it gets an entry without name instead of falling back to none
+    QComboBox *combo = this->ui->comboBox;
+    if (value > combo->count() && value <= 99999)
+    {
+        QStringList missing;
+        for (int i = combo->count() + 1; i <= value; i++)
+            missing << QString("%1: ").arg(i,4,10,QChar('0'));
+        combo->addItems(missing);
+    }
+    combo->setCurrentIndex(value-1);
 }

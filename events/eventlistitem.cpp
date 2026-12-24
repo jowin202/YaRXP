@@ -1,4 +1,5 @@
 #include "eventlistitem.h"
+#include "eventstructure.h"
 
 #include "RXIO2/rpgdb.h"
 #include "RXIO2/factory.h"
@@ -43,6 +44,16 @@
 
 #include "dialogs/audiodialog.h"
 #include "dialogs/imagedialog.h"
+
+//a name from one of the text tables; a value the table does not know
+//(made by a plugin or script, e.g. Essentials' weather 5) shows as number
+//instead of reading past the end of the table
+static QString pick(const QStringList &names, int index)
+{
+    if (index >= 0 && index < names.count())
+        return names.at(index);
+    return QString("[%1]").arg(index);
+}
 
 
 EventListItem::EventListItem(QListWidget *parent, RPGMapController *mc, RPGMapInfoController *mic, QJsonObject obj) : QListWidgetItem()
@@ -94,7 +105,7 @@ void EventListItem::edit_cell()
     {
         int multiline_id = code+300;
         QString full = parameters.at(0).toString() + '\n';
-        int row = parent->indexFromItem(this).row();
+        int row = parent->row(this);
         for (int i = 1; dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr
              && ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == multiline_id; i++)
         {
@@ -105,6 +116,7 @@ void EventListItem::edit_cell()
         dialog->show();
 
         QObject::connect(dialog, &ShowTextDialog::ok_clicked, [=](QString text){
+            int row = parent->row(this);
             while (dynamic_cast<EventListItem*>(parent->item(row+1)) != nullptr
                  && ((EventListItem*)parent->item(row+1))->get_obj().value("@code").toInt() == multiline_id) {
                 delete parent->takeItem(row+1);
@@ -112,15 +124,13 @@ void EventListItem::edit_cell()
             QStringList list = text.split('\n');
             if (list.last() == "")
                 list.removeLast();
+            if (list.isEmpty())
+                list.append(""); //an empty text is one empty line
 
-            if (list.length() > 0)
-            {
-                QJsonArray p;
-                p.append(list.first());
-                this->obj.insert("@parameters", p);
-                this->update_text();
-            }
-
+            QJsonArray p;
+            p.append(list.first());
+            this->obj.insert("@parameters", p);
+            this->update_text();
 
             for (int i = 1; i < list.length(); i++)
             {
@@ -137,15 +147,10 @@ void EventListItem::edit_cell()
     }
     else if (code == 509 || code == 401 || code == 408 || code == 655 || code == 605) //Multiline text in the middle
     {
-        int row = parent->indexFromItem(this).row();
-        for (int i = 1; row >= 0 && dynamic_cast<EventListItem*>(parent->item(row-i)) != nullptr; i++)
-        {
-            if (((EventListItem*)parent->item(row-i))->get_obj().value("@code").toInt() == (code == 605 ?302 : code-300))
-            {
-                ((EventListItem*)parent->item(row-i))->edit_cell();
-                return;
-            }
-        }
+        int head = EventStructure(parent).command_of(parent->row(this));
+        if (head >= 0 && head != parent->row(this) && dynamic_cast<EventListItem*>(parent->item(head)) != nullptr)
+            ((EventListItem*)parent->item(head))->edit_cell();
+        return;
     }
     else if (code == 209)
     {
@@ -181,45 +186,20 @@ void EventListItem::edit_cell()
         //602-- escape
         //603-- lose
         //604-- end
-        QJsonArray p;
-        p.append(parameters.at(0).toInt());
+        //the branches show what is possible
+        int row = parent->row(this);
+        EventStructure s(parent);
         bool can_escape = false;
         bool can_lose = false;
-        int pos_601 = -1;
-        int pos_602 = -1;
-        int pos_603 = -1;
-        int pos_604 = -1;
-        int depth = 0;
-        int row = parent->indexFromItem(this).row();
-        for (int i = 1; dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr; i++)
+        for (const EventStructure::Branch &branch : s.branches(row))
         {
-            if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 301)
-            {
-                depth++;
-                continue;
-            }
-            else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 604 && depth > 0)
-            {
-                depth--;
-                continue;
-            }
-            else if (depth > 0)
-                continue;
-
-
-            if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 601)
-            {pos_601 = row+i; }
-            if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 602)
-            {can_escape = true; pos_602 = row+i; }
-            if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 603)
-            {can_lose = true; pos_603 = row+i; }
-            if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 604)
-            { pos_604 = row+i; break; }
+            if (s.code(branch.header) == 602) can_escape = true;
+            if (s.code(branch.header) == 603) can_lose = true;
         }
+        QJsonArray p;
+        p.append(parameters.at(0).toInt());
         p.append(can_escape);
         p.append(can_lose);
-
-
 
         BattleProcessingDialog *dialog = new BattleProcessingDialog(db,p);
         dialog->show();
@@ -227,104 +207,45 @@ void EventListItem::edit_cell()
             this->obj.insert("@parameters", p);
             this->update_text();
 
-
-            int newpos_604 = pos_604; //can be changed
-
-            //both unchecked, delete all
-            if (!p.at(1).toBool() && !p.at(2).toBool()
-                    && row+1 < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+1)) != nullptr
-                    && ((EventListItem*)parent->item(row+1))->get_obj().value("@code").toInt() == 601)
+            int row = parent->row(this);
+            int indent = this->obj.value("@indent").toInt();
+            EventStructure s(parent);
+            //existing branches keep their commands
+            QMap<int,QJsonArray> branches;
+            int end = row;
+            QJsonObject end_line = Factory().create_event_command(604, indent, QJsonArray());
+            if (s.is_block(row))
             {
-                for (int i = 0; i < (pos_604-pos_601)+1; i++)
-                    delete parent->takeItem(row+1);
-            }
-            //escape unchecked, delete 602
-            else if (!p.at(1).toBool() && p.at(2).toBool() && pos_602 >= 0)
-            {
-                if (pos_603 == -1)
-                {//delete from 602 to 604
-                    for (int i = 0; i < (pos_604-pos_602); i++)
-                    {
-                        delete parent->takeItem(pos_602);
-                        newpos_604--;
-                    }
-                }
-                else
-                {//delete from 602 to 603
-                    for (int i = 0; i < (pos_603-pos_602); i++)
-                    {
-                        delete parent->takeItem(pos_602);
-                        newpos_604--;
-                    }
-                }
-            }
-            //can lose unchecked unchecked, delete 603
-            else if (p.at(1).toBool() && !p.at(2).toBool() && pos_603 >= 0)
-            {
-                for (int i = 0; i < (pos_604-pos_603); i++)
+                end = s.command_end(row);
+                end_line = line(end);
+                for (const EventStructure::Branch &branch : s.branches(row))
                 {
-                    delete parent->takeItem(pos_603);
-                    newpos_604--;
+                    QJsonArray lines;
+                    for (int r = branch.header; r <= branch.last; r++)
+                        lines.append(line(r));
+                    branches.insert(s.code(branch.header), lines);
                 }
             }
 
-
-            QJsonObject obj_new;
-
-            //if one is checked, and there is the "win" branch, create it
-            if ((p.at(1).toBool() || p.at(2).toBool())
-                    && row+1 < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+1)) != nullptr
-                    && ((EventListItem*)parent->item(row+1))->get_obj().value("@code").toInt() != 601)
+            QJsonArray rows;
+            auto add_branch = [&](int code) {
+                if (branches.contains(code))
+                    for (const QJsonValue &v : branches.value(code)) rows.append(v);
+                else
+                {
+                    rows.append(Factory().create_event_command(code, indent, QJsonArray()));
+                    rows.append(Factory().create_event_command(0, indent+1, QJsonArray()));
+                }
+            };
+            //no branches if the battle can neither be escaped nor lost
+            if (p.at(1).toBool() || p.at(2).toBool())
             {
-                //newpos_601 = row+1;
-                newpos_604 = row+3;
-
-                //inverse order
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 604);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(row+1,new EventListItem(parent,mc,mic, obj_new));
-
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 0);
-                obj_new.insert("@indent", this->obj.value("@indent").toInt()+1);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(row+1,new EventListItem(parent,mc,mic, obj_new));
-
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 601);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(row+1,new EventListItem(parent,mc,mic, obj_new));
+                add_branch(601);
+                if (p.at(1).toBool()) add_branch(602);
+                if (p.at(2).toBool()) add_branch(603);
+                rows.append(end_line);
             }
-
-            if (p.at(2).toBool() && pos_603 == -1)
-            {
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 0);
-                obj_new.insert("@indent", this->obj.value("@indent").toInt()+1);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(newpos_604,new EventListItem(parent,mc,mic, obj_new));
-
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 603);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(newpos_604,new EventListItem(parent,mc,mic, obj_new));
-            }
-
-            int pos = (pos_603 != -1 ? pos_603 : newpos_604);
-            if (p.at(1).toBool() && pos_602 == -1)
-            {
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 0);
-                obj_new.insert("@indent", this->obj.value("@indent").toInt()+1);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(pos,new EventListItem(parent,mc,mic, obj_new));
-
-                obj_new = QJsonObject(this->obj);
-                obj_new.insert("@code", 602);
-                obj_new.insert("@parameters", QJsonArray());
-                parent->insertItem(pos,new EventListItem(parent,mc,mic, obj_new));
-            }
+            replace_lines(row+1, end, rows);
         });
     }
     else if (code == 302)
@@ -360,110 +281,71 @@ void EventListItem::edit_cell()
     else if (code == 102) //Show Choices
     {
         //402 -- when x
-        //403 -- wenn cancel
+        //403 -- when cancel
         //404 -- branch end
-        int row = parent->indexFromItem(this).row();
         ChoicesDialog *dialog = new ChoicesDialog(parameters);
         dialog->show();
         QObject::connect(dialog, &ChoicesDialog::ok_clicked, [=](QJsonArray p) {
             this->obj.insert("@parameters", p);
             this->update_text();
 
-            bool has_else = (p.at(1).toInt() == 5);
-            int depth = 0;
-            int item = 0;
-            for (int i = 1; row+i < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr; i++) {
-                //only for recursion
-                if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 102)
+            int row = parent->row(this);
+            int indent = this->obj.value("@indent").toInt();
+            EventStructure s(parent);
+            //existing branches keep their commands: the n-th choice gets the n-th "when" branch
+            QList<QJsonArray> whens;
+            QJsonArray cancel;
+            int end = row;
+            QJsonObject end_line = Factory().create_event_command(404, indent, QJsonArray());
+            if (s.is_block(row))
+            {
+                end = s.command_end(row);
+                end_line = line(end);
+                for (const EventStructure::Branch &branch : s.branches(row))
                 {
-                    depth++;//depth if new show choices
-                    continue;
-                }
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 404 && depth > 0)
-                {
-                    depth--;
-                    continue;
-                }
-                else if (depth > 0)
-                {
-                    continue;
-                }
-
-                //when branch
-                if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 402)
-                {
-                    if (item < p.at(0).toArray().count())
-                    {
-                        //change 402 to new label
-                        QJsonObject o = ((EventListItem*)parent->item(row+i))->get_obj();
-                        QJsonArray item_p = QJsonArray();
-                        item_p.append(item);
-                        item_p.append(p.at(0).toArray().at(item).toString());
-                        o.insert("@parameters", item_p);
-                        ((EventListItem*)parent->item(row+i))->set_obj(o);
-                        ((EventListItem*)parent->item(row+i))->update_text();
-                        item++;
-                    }
+                    QJsonArray lines;
+                    for (int r = branch.header; r <= branch.last; r++)
+                        lines.append(line(r));
+                    if (s.code(branch.header) == 403)
+                        cancel = lines;
                     else
-                    {
-                        //remove 402 branches
-                        while (row+i < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr
-                               && ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() != 403
-                               && ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() != 404)
-                            delete parent->takeItem(row+i);
-                        i--; //parse line again
-                    }
-                }
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 403
-                         || ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 404)
-                {
-                    //qDebug() << item << p.at(0).toArray().count() << ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt();
-                    while (item < p.at(0).toArray().count())
-                    {
-                        //create more choices 402
-                        QJsonObject obj1 = Factory().create_empty_event_command(); // code 0, parameters []
-                        obj1.insert("@indent", obj.value("@indent").toInt()+1);
-
-                        QJsonObject obj2 = Factory().create_empty_event_command(); // code 0, parameters []
-                        obj2.insert("@indent", obj.value("@indent").toInt());
-                        obj2.insert("@code", 402);
-                        QJsonArray item_p = QJsonArray();
-                        item_p.append(item);
-                        item_p.append(p.at(0).toArray().at(item).toString());
-                        obj2.insert("@parameters", item_p);
-                        item++;
-
-                        parent->insertItem(row+i, new EventListItem(parent,mc,mic,obj1)); //swapped places
-                        parent->insertItem(row+i, new EventListItem(parent,mc,mic,obj2));
-                        i += 2;
-                    }
-
-                    if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 403 && !has_else)
-                    {
-                        //remove "when cancel" branch
-                        while (row+i < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr
-                               && ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() != 404)
-                            delete parent->takeItem(row+i);
-                        return;
-                    }
-                    if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 404 && has_else)
-                    {
-                        //create 403
-                        QJsonObject obj1 = Factory().create_empty_event_command(); // code 0, parameters []
-                        obj1.insert("@indent", obj.value("@indent").toInt()+1);
-
-                        QJsonObject obj2 = Factory().create_empty_event_command(); // code 0, parameters []
-                        obj2.insert("@indent", obj.value("@indent").toInt());
-                        obj2.insert("@code", 403);
-
-                        parent->insertItem(row+i, new EventListItem(parent,mc,mic,obj1)); //swapped places
-                        parent->insertItem(row+i, new EventListItem(parent,mc,mic,obj2));
-                        return;
-                    }
-
-                    return; //when reaching 403 or 404 and else branch handling is finished, we can stop
+                        whens.append(lines);
                 }
             }
+
+            QJsonArray rows;
+            QJsonArray choices = p.at(0).toArray();
+            for (int i = 0; i < choices.count(); i++)
+            {
+                QJsonArray item_p;
+                item_p.append(i);
+                item_p.append(choices.at(i).toString());
+                if (i < whens.count())
+                {
+                    QJsonArray lines = whens.at(i);
+                    QJsonObject header = lines.at(0).toObject();
+                    header.insert("@parameters", item_p);
+                    lines.replace(0, header);
+                    for (const QJsonValue &v : lines) rows.append(v);
+                }
+                else
+                {
+                    rows.append(Factory().create_event_command(402, indent, item_p));
+                    rows.append(Factory().create_event_command(0, indent+1, QJsonArray()));
+                }
+            }
+            if (p.at(1).toInt() == 5) //cancel has its own branch
+            {
+                if (!cancel.isEmpty())
+                    for (const QJsonValue &v : cancel) rows.append(v);
+                else
+                {
+                    rows.append(Factory().create_event_command(403, indent, QJsonArray()));
+                    rows.append(Factory().create_event_command(0, indent+1, QJsonArray()));
+                }
+            }
+            rows.append(end_line);
+            replace_lines(row+1, end, rows);
         });
     }
     else if (code == 104)
@@ -781,26 +663,8 @@ void EventListItem::edit_cell()
     }
     else if (code == 111) // Conditional Branch
     {
-        bool else_branch = false;
-        int depth = 0;
-        int row = parent->indexFromItem(this).row();
-        for (int i = 1; row+i < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr; i++)
-        {
-            if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 111)
-                depth++;
-            else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 412 && depth > 0)
-                depth--;
-            else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 412 && depth == 0)
-            {
-                else_branch = false;
-                break;
-            }
-            else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 411 && depth == 0)
-            {
-                else_branch = true;
-                break;
-            }
-        }
+        EventStructure s(parent);
+        bool else_branch = s.branches(parent->row(this)).count() > 1;
 
         ConditionalBranchDialog *dialog = new ConditionalBranchDialog(db, mc, parameters, else_branch);
         dialog->show();
@@ -808,42 +672,54 @@ void EventListItem::edit_cell()
             this->obj.insert("@parameters", p);
             this->update_text();
 
-
-            int depth = 0;
-            int row = parent->indexFromItem(this).row();
-            for (int i = 1; row+i < parent->count() && dynamic_cast<EventListItem*>(parent->item(row+i)) != nullptr; i++)
+            int row = parent->row(this);
+            int indent = this->obj.value("@indent").toInt();
+            EventStructure s(parent);
+            if (!s.is_block(row))
+                return;
+            QList<EventStructure::Branch> branches = s.branches(row);
+            int end = s.command_end(row);
+            if (else_branch && branches.count() < 2)
             {
-                if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 111)
-                    depth++;
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 412 && depth > 0)
-                    depth--;
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 412 && depth == 0 && !else_branch)
-                    break; //good
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 411 && depth == 0 && else_branch)
-                    break; //good
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 412 && depth == 0 && else_branch)
-                {
-                    //not good, create branch
-                    parent->insertItem(row+i, new EventListItem(this->parent, mc, mic, Factory().create_event_command(0,obj.value("@indent").toInt()+1, QJsonArray())));
-                    parent->insertItem(row+i, new EventListItem(this->parent, mc, mic, Factory().create_event_command(411,obj.value("@indent").toInt(), QJsonArray())));
-                    break;
-                }
-                else if (((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() == 411 && depth == 0 && !else_branch)
-                {
-                    //not good, delete branch
-                    while (parent->count() > row+i && ((EventListItem*)parent->item(row+i))->get_obj().value("@code").toInt() != 412)
-                        delete parent->takeItem(row+i);
-                    break;
-                }
+                //add an empty else branch
+                QJsonArray rows;
+                rows.append(Factory().create_event_command(411, indent, QJsonArray()));
+                rows.append(Factory().create_event_command(0, indent+1, QJsonArray()));
+                replace_lines(end, end-1, rows);
+            }
+            else if (!else_branch && branches.count() >= 2)
+            {
+                //remove the else branch with its commands
+                replace_lines(branches.at(1).header, branches.at(1).last, QJsonArray());
             }
         });
-
-
     }
-    else
-        qDebug() << this->obj;
+    //else: a command without parameters (Wait for Move's Completion, Game Over, ...): nothing to edit
 
     this->update_text();
+}
+
+QJsonObject EventListItem::line(int row)
+{
+    EventListItem *item = dynamic_cast<EventListItem*>(parent->item(row));
+    return item != nullptr ? item->get_obj() : QJsonObject();
+}
+
+void EventListItem::replace_lines(int first, int last, const QJsonArray &rows)
+{
+    //nothing changed: keep the lines (and the undo history clean)
+    if (last - first + 1 == rows.count())
+    {
+        bool same = true;
+        for (int i = 0; same && i < rows.count(); i++)
+            same = line(first + i) == rows.at(i).toObject();
+        if (same)
+            return;
+    }
+    for (int r = last; r >= first; r--)
+        delete parent->takeItem(r);
+    for (int i = 0; i < rows.count(); i++)
+        parent->insertItem(first + i, new EventListItem(parent, mc, mic, rows.at(i).toObject()));
 }
 
 QString EventListItem::get_text(QJsonObject obj)
@@ -880,7 +756,7 @@ QString EventListItem::get_text(QJsonObject obj)
                 .arg(parameters.at(1).toInt());
     }
     else if (code == 104)
-        text = "@>Change Text Options: " + this->text_option_pos.at(parameters.at(0).toInt()) + ", " + this->text_option_win.at(parameters.at(1).toInt());
+        text = "@>Change Text Options: " + pick(this->text_option_pos, parameters.at(0).toInt()) + ", " + pick(this->text_option_win, parameters.at(1).toInt());
     else if (code == 105)
         text = "@>Button Input Processing: " + QString("[%1: %2]")
                 .arg(parameters.at(0).toInt(), 4, 10, QChar('0'))
@@ -900,17 +776,17 @@ QString EventListItem::get_text(QJsonObject obj)
         case 0: text += QString("Switch [%1: %2] == %3")
                     .arg(parameters.at(1).toInt(),4,10, QChar('0'))
                     .arg(db->get_switch_name(parameters.at(1).toInt()))
-                    .arg(this->text_on_off.at(parameters.at(2).toInt())); break; // switch
+                    .arg(pick(this->text_on_off, parameters.at(2).toInt())); break; // switch
         case 1: text += QString("Variable [%1: %2] %3 %4")
                     .arg(parameters.at(1).toInt(),4,10, QChar('0'))
                     .arg(db->get_variable_name(parameters.at(1).toInt()))
-                    .arg(this->text_compare_op.at(parameters.at(4).toInt()))
+                    .arg(pick(this->text_compare_op, parameters.at(4).toInt()))
                     .arg(parameters.at(2).toInt()==0 ?
                              QString::number(parameters.at(3).toInt())
                            : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt()))); break; // variable
         case 2: text += QString("Self Switch %1 == %2")
                     .arg(parameters.at(1).toString())
-                    .arg(this->text_on_off.at((parameters.at(2).toInt()))); break; // self switch
+                    .arg(pick(this->text_on_off, (parameters.at(2).toInt()))); break; // self switch
         case 3: text += QString("Timer %1 min %2 sec %3")
                     .arg(parameters.at(1).toInt()/60)
                     .arg(parameters.at(1).toInt()%60)
@@ -940,7 +816,7 @@ QString EventListItem::get_text(QJsonObject obj)
                     .arg(parameters.at(1).toInt() == -1 ? "Player" :
                                                           parameters.at(1).toInt() == 0 ? "This event" : QString("[%1]").arg(
                                                                                               mc->current_map_object().value("@events").toObject().value(QString::number(parameters.at(1).toInt())).toObject().value("@name").toString()))
-                    .arg(dir_idx >= 0 && dir_idx < this->text_directions.size() ? this->text_directions.at(dir_idx) : QString::number(parameters.at(2).toInt()));
+                    .arg(dir_idx >= 0 && dir_idx < this->text_directions.size() ? pick(this->text_directions, dir_idx) : QString::number(parameters.at(2).toInt()));
                     break; } // character
         case 7: text += QString("Gold %2 %3").arg(parameters.at(1).toInt())
                     .arg(parameters.at(2).toInt() == 0 ? "or more" : "or less"); break; // gold
@@ -951,9 +827,9 @@ QString EventListItem::get_text(QJsonObject obj)
             int btn = parameters.at(1).toInt();
             QString btn_name;
             if (btn >= 2 && btn <= 8 && btn % 2 == 0)
-                btn_name = this->text_directions.at(btn/2-1);
+                btn_name = pick(this->text_directions, btn/2-1);
             else if (btn >= 11 && btn-11 < this->text_buttons.size())
-                btn_name = this->text_buttons.at(btn-11);
+                btn_name = pick(this->text_buttons, btn-11);
             else
                 btn_name = QString::number(btn);
             text += QString("The %1 button is being pressed").arg(btn_name);
@@ -985,11 +861,11 @@ QString EventListItem::get_text(QJsonObject obj)
                 ((parameters.at(0) == parameters.at(1)) ? QString("[%1: %2] = %3")
                                                          .arg(parameters.at(0).toInt(),4,10,QChar('0'))
                                                          .arg(db->get_switch_name(parameters.at(0).toInt()))
-                                                         .arg(this->text_on_off.at(parameters.at(2).toInt()))
+                                                         .arg(pick(this->text_on_off, parameters.at(2).toInt()))
                                                        : QString("[%1..%2] = %3")
                                                          .arg(parameters.at(0).toInt(),4,10,QChar('0'))
                                                          .arg(parameters.at(1).toInt(),4,10,QChar('0'))
-                                                         .arg(this->text_on_off.at(parameters.at(2).toInt())));
+                                                         .arg(pick(this->text_on_off, parameters.at(2).toInt())));
     }
     else if (code == 122)
     {
@@ -997,59 +873,59 @@ QString EventListItem::get_text(QJsonObject obj)
                 ((parameters.at(0).toInt() == parameters.at(1).toInt()) ? QString("[%1: %2] %3 ")
                                                          .arg(parameters.at(0).toInt(),4,10,QChar('0'))
                                                          .arg(db->get_variable_name(parameters.at(0).toInt()))
-                                                         .arg(this->text_var_operators.at(parameters.at(2).toInt()))
+                                                         .arg(pick(this->text_var_operators, parameters.at(2).toInt()))
                                                        : QString("[%1..%2] %3 ")
                                                          .arg(parameters.at(0).toInt(),4,10,QChar('0'))
                                                          .arg(parameters.at(1).toInt(),4,10,QChar('0'))
-                                                         .arg(this->text_var_operators.at(parameters.at(2).toInt())));
+                                                         .arg(pick(this->text_var_operators, parameters.at(2).toInt())));
         switch(parameters.at(3).toInt())
         {
         case 0: text += QString::number(parameters.at(4).toInt()); break;
         case 1: text += QString("Variable [%1: %2]").arg(parameters.at(4).toInt(),4,10,QChar('0')).arg(db->get_variable_name(parameters.at(4).toInt())); break;
         case 2: text += QString("Random No (%1..%2)").arg(parameters.at(4).toInt()).arg(parameters.at(5).toInt()); break;
         case 3: text += QString("[%1] In Inventory").arg(db->get_object_name(RPGDB::ITEMS, parameters.at(4).toInt())); break;
-        case 4: text += QString("[%1]'s %2").arg(db->get_object_name(RPGDB::ACTORS, parameters.at(4).toInt())).arg(this->text_stat_vars.at(parameters.at(5).toInt())); break;
-        case 5: text += QString("[%1.]'s %2").arg(parameters.at(4).toInt()+1).arg(this->text_stat_vars.at(parameters.at(5).toInt()+2)); break; //level,exp only for actors
+        case 4: text += QString("[%1]'s %2").arg(db->get_object_name(RPGDB::ACTORS, parameters.at(4).toInt())).arg(pick(this->text_stat_vars, parameters.at(5).toInt())); break;
+        case 5: text += QString("[%1.]'s %2").arg(parameters.at(4).toInt()+1).arg(pick(this->text_stat_vars, parameters.at(5).toInt()+2)); break; //level,exp only for actors
         case 6:
 
             text += QString("%1's %2")
                     .arg( (parameters.at(4).toInt() == -1 ? "Player" : (
                                                                 (parameters.at(4).toInt() == 0 ? "This event" :
                                                                                                 "[" + mc->current_map_object().value("@events").toObject().value(QString::number(parameters.at(4).toInt())).toObject().value("@name").toString() + "]") )  ))
-                    .arg(this->text_map_vars.at(parameters.at(5).toInt())); break;
-        case 7: text += this->text_other_vars.at(parameters.at(4).toInt());  break;
+                    .arg(pick(this->text_map_vars, parameters.at(5).toInt())); break;
+        case 7: text += pick(this->text_other_vars, parameters.at(4).toInt());  break;
         }
     }
     else if (code == 123)
-        text += "@>Control Self Switch: " + QString("%1 = %2").arg(parameters.at(0).toString()).arg(this->text_on_off.at(parameters.at(1).toInt()));
+        text += "@>Control Self Switch: " + QString("%1 = %2").arg(parameters.at(0).toString()).arg(pick(this->text_on_off, parameters.at(1).toInt()));
     else if (code == 124)
         text += "@>Control Timer: " + (parameters.at(0).toInt() == 1 ? "Stop" : QString("Startup (%1 min. %2 sec.)").arg(parameters.at(1).toInt()/60).arg(parameters.at(1).toInt()%60));
     else if (code == 125)
     {
         text+= "@>Change Gold: ";
         if (parameters.at(1).toInt() == 0)
-            text += this->text_pm.at(parameters.at(0).toInt()) + " " + QString::number(parameters.at(2).toInt());
+            text += pick(this->text_pm, parameters.at(0).toInt()) + " " + QString::number(parameters.at(2).toInt());
         else
-            text += QString("%1 Variable [%2: %3]").arg(this->text_pm.at(parameters.at(0).toInt())).arg(parameters.at(2).toInt(),4,10,QChar('0')).arg(db->get_variable_name(parameters.at(2).toInt()));
+            text += QString("%1 Variable [%2: %3]").arg(pick(this->text_pm, parameters.at(0).toInt())).arg(parameters.at(2).toInt(),4,10,QChar('0')).arg(db->get_variable_name(parameters.at(2).toInt()));
     }
     else if (code == 126)
         text += "@>Change Items: " + QString("[%1], %2 %3")
                 .arg(db->get_object_name(RPGDB::ITEMS, parameters.at(0).toInt()))
-                .arg(this->text_pm.at(parameters.at(1).toInt()))
+                .arg(pick(this->text_pm, parameters.at(1).toInt()))
                 .arg( parameters.at(2).toInt()  == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1:%2]")
                                                        .arg(parameters.at(3).toInt(),4,10,QChar('0'))
                                                        .arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 127)
         text += "@>Change Weapons: " + QString("[%1], %2 %3")
                 .arg(db->get_object_name(RPGDB::WEAPONS, parameters.at(0).toInt()))
-                .arg(this->text_pm.at(parameters.at(1).toInt()))
+                .arg(pick(this->text_pm, parameters.at(1).toInt()))
                 .arg( parameters.at(2).toInt()  == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1:%2]")
                                                        .arg(parameters.at(3).toInt(),4,10,QChar('0'))
                                                        .arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 128)
         text += "@>Change Armor: " + QString("[%1], %2 %3")
                 .arg(db->get_object_name(RPGDB::ARMORS, parameters.at(0).toInt()))
-                .arg(this->text_pm.at(parameters.at(1).toInt()))
+                .arg(pick(this->text_pm, parameters.at(1).toInt()))
                 .arg( parameters.at(2).toInt()  == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1:%2]")
                                                        .arg(parameters.at(3).toInt(),4,10,QChar('0'))
                                                        .arg(db->get_variable_name(parameters.at(3).toInt())));
@@ -1065,11 +941,11 @@ QString EventListItem::get_text(QJsonObject obj)
     else if (code == 133)
         text += "@>Change Battle End ME: " + QString("'%1', %2, %3").arg(parameters.at(0).toObject().value("@name").toString()).arg(parameters.at(0).toObject().value("@volume").toInt()).arg(parameters.at(0).toObject().value("@pitch").toInt());
     else if (code == 134)
-        text += "@>Change Save Access: " + this->text_en_dis.at(parameters.at(0).toInt());
+        text += "@>Change Save Access: " + pick(this->text_en_dis, parameters.at(0).toInt());
     else if (code == 135)
-        text += "@>Change Menu Access: " + this->text_en_dis.at(parameters.at(0).toInt());
+        text += "@>Change Menu Access: " + pick(this->text_en_dis, parameters.at(0).toInt());
     else if (code == 136)
-        text += "@>Change Encounter: " + this->text_en_dis.at(parameters.at(0).toInt());
+        text += "@>Change Encounter: " + pick(this->text_en_dis, parameters.at(0).toInt());
     else if (code == 201)
         text += "@>Transfer Player: " + (parameters.at(0).toInt() == 0 ?
                                              QString("[%1: %2], (%3,%4)")
@@ -1099,7 +975,7 @@ QString EventListItem::get_text(QJsonObject obj)
                                                                           .arg(parameters.at(1).toString())
                                                                           .arg(parameters.at(2).toInt())
                                                                           .arg(parameters.at(3).toInt())
-                                                                          .arg(this->text_blend.at(parameters.at(4).toInt()))
+                                                                          .arg(pick(this->text_blend, parameters.at(4).toInt()))
                                                                             .arg(parameters.at(5).toInt())
                                                                             .arg(parameters.at(6).toInt())
                                                                             .arg(parameters.at(7).toInt())
@@ -1146,7 +1022,7 @@ QString EventListItem::get_text(QJsonObject obj)
         QJsonArray mr_params = parameters.at(0).toObject().value("@parameters").toArray();
         if (code >= 0 && code <= 45)
         {
-                text += " :              : $>" + this->text_move_routes.at(code);
+                text += " :              : $>" + pick(this->text_move_routes, code);
                 if (code == 14)
                     text += QString("%1, %2").arg(mr_params.at(0).toInt()).arg(mr_params.at(1).toInt());
                 else if (code == 15)
@@ -1158,7 +1034,7 @@ QString EventListItem::get_text(QJsonObject obj)
                 else if (code == 41)
                     text += QString("'%1', %2, %3, %4").arg(mr_params.at(0).toString()).arg(mr_params.at(1).toInt()).arg(mr_params.at(2).toInt()).arg(mr_params.at(3).toInt());
                 else if (code == 43)
-                    text += this->text_blend.at(mr_params.at(0).toInt());
+                    text += pick(this->text_blend, mr_params.at(0).toInt());
                 else if (code == 44)
                     text += QString("'%1', %2, %3").arg(mr_params.at(0).toObject().value("@name").toString()).arg(mr_params.at(0).toObject().value("@volume").toInt()).arg(mr_params.at(0).toObject().value("@pitch").toInt());
                 else if (code == 45)
@@ -1198,7 +1074,7 @@ QString EventListItem::get_text(QJsonObject obj)
                                                  : QString("(Variable [%1][%2]), ").arg(parameters.at(4).toInt(),4,10,QChar('0')).arg(parameters.at(5).toInt(),4,10,QChar('0')) )
                 + QString("(%1%, %2%)").arg(parameters.at(6).toInt()).arg(parameters.at(7).toInt())
                 + ", " + QString::number(parameters.at(8).toInt()) + ", "
-                + this->text_blend.at(parameters.at(9).toInt());
+                + pick(this->text_blend, parameters.at(9).toInt());
     else if (code == 232)
         text += "@>Move Picture: " + QString::number(parameters.at(0).toInt())
                 + ", @" + QString::number(parameters.at(1).toInt()) + ", " +
@@ -1207,7 +1083,7 @@ QString EventListItem::get_text(QJsonObject obj)
                                                  : QString("(Variable [%1][%2]), ").arg(parameters.at(4).toInt(),4,10,QChar('0')).arg(parameters.at(5).toInt(),4,10,QChar('0')) )
                 + QString("(%1%, %2%)").arg(parameters.at(6).toInt()).arg(parameters.at(7).toInt())
                 + ", " + QString::number(parameters.at(8).toInt()) + ", "
-                + this->text_blend.at(parameters.at(9).toInt());
+                + pick(this->text_blend, parameters.at(9).toInt());
     else if (code == 233)
         text += "@>Rotate Picture: " + QString::number(parameters.at(0).toInt()) + ", " + QString::number(parameters.at(1).toInt());
     else if (code == 234)
@@ -1221,7 +1097,7 @@ QString EventListItem::get_text(QJsonObject obj)
     else if (code == 235)
         text += "@>Erase Picture: " + QString::number(parameters.at(0).toInt());
     else if (code == 236)
-        text += "@>Set Weather Effects: " + this->text_weather.at(parameters.at(0).toInt()) + ", "
+        text += "@>Set Weather Effects: " + pick(this->text_weather, parameters.at(0).toInt()) + ", "
                 + (parameters.at(0).toInt() != 0 ? QString::number(parameters.at(1).toInt()) + ", " : "")
                 + QString("@%1").arg(parameters.at(2).toInt());
     else if (code == 241)
@@ -1264,37 +1140,37 @@ QString EventListItem::get_text(QJsonObject obj)
         text += "@>Name Input Processing: " + db->get_object_name(RPGDB::ACTORS, parameters.at(0).toInt()) + ", " + QString::number(parameters.at(1).toInt()) + " characters";
     else if (code == 311)
         text += "@>Change HP: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + (parameters.at(2).toInt() == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 312)
         text += "@>Change SP: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + (parameters.at(2).toInt() == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 313)
         text += "@>Change State: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                  + "[" + db->get_object_name(RPGDB::STATES,parameters.at(2).toInt()) + "]";
     else if (code == 314)
         text += "@>Recover All: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]");
     else if (code == 315)
         text += "@>Change EXP: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + (parameters.at(2).toInt() == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 316)
         text += "@>Change Level: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + (parameters.at(2).toInt() == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 317)
         text += "@>Change Parameters: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + ", " + text_stat_vars.at(4+parameters.at(1).toInt()) + " " + this->text_pm.at(parameters.at(2).toInt()) + " " + (parameters.at(3).toInt() == 0 ? QString::number(parameters.at(4).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(4).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(4).toInt())));
+                + ", " + pick(this->text_stat_vars, 4+parameters.at(1).toInt()) + " " + pick(this->text_pm, parameters.at(2).toInt()) + " " + (parameters.at(3).toInt() == 0 ? QString::number(parameters.at(4).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(4).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(4).toInt())));
         //Entire Party is not implemented here
     else if (code == 318)
         text += "@>Change Skills: " + (parameters.at(0).toInt() == 0 ? "Entire Party" : "[" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + "[" + db->get_object_name(RPGDB::SKILLS,parameters.at(2).toInt()) + "]";
     //Entire Party is not implemented here
     else if (code == 319)
-        text += "@>Change Equipment: [" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "], " + this->text_equipment.at(parameters.at(1).toInt()) + QString(" = ")
+        text += "@>Change Equipment: [" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "], " + pick(this->text_equipment, parameters.at(1).toInt()) + QString(" = ")
                 + (parameters.at(1).toInt() == 0 ? (parameters.at(2).toInt() == 0 ? QString("(None)") : "[" + db->get_object_name(RPGDB::WEAPONS,parameters.at(2).toInt()) + "]"): QString(""))
                 + (parameters.at(1).toInt() > 0 ? (parameters.at(2).toInt() == 0 ? QString("(None)") : "[" + db->get_object_name(RPGDB::ARMORS,parameters.at(2).toInt()) + "]"): QString(""));
     else if (code == 320)
@@ -1305,15 +1181,15 @@ QString EventListItem::get_text(QJsonObject obj)
         text += "@>Change Actor Graphic: [" + db->get_object_name(RPGDB::ACTORS,parameters.at(0).toInt()) + "], " + parameters.at(1).toString() + ", " + QString::number(parameters.at(2).toInt()) + ", " + parameters.at(3).toString() +", " + QString::number(parameters.at(4).toInt());
     else if (code == 331)
         text += "@>Change Enemy HP: " + (parameters.at(0).toInt() == -1 ? "Entire Troop" : "[" + QString::number(parameters.at(0).toInt()+1) + ".]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + (parameters.at(2).toInt() == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 332)
         text += "@>Change Enemy SP: " + (parameters.at(0).toInt() == -1 ? "Entire Troop" : "[" + QString::number(parameters.at(0).toInt()+1) + ".]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + (parameters.at(2).toInt() == 0 ? QString::number(parameters.at(3).toInt()) : QString("Variable [%1: %2]").arg(parameters.at(3).toInt(),4,10, QChar('0')).arg(db->get_variable_name(parameters.at(3).toInt())));
     else if (code == 333)
         text += "@>Change Enemy State: " + (parameters.at(0).toInt() == -1 ? "Entire Troop" : "[" + QString::number(parameters.at(0).toInt()+1) + ".]")
-                + " " + this->text_pm.at(parameters.at(1).toInt()) + " "
+                + " " + pick(this->text_pm, parameters.at(1).toInt()) + " "
                 + "[" + db->get_object_name(RPGDB::STATES,parameters.at(2).toInt()) + "]";
     else if (code == 334)
         text += "@>Enemy Recover All: " + (parameters.at(0).toInt() == -1 ? "Entire Troop" : "[" + QString::number(parameters.at(0).toInt()+1) + ".]");
@@ -1332,7 +1208,7 @@ QString EventListItem::get_text(QJsonObject obj)
     else if (code == 339)
         text += "@>Force Action: " + (parameters.at(0).toInt() == 0 ? QString("[%1.], ").arg(parameters.at(1).toInt()+1)
                                                                   :  QString("Actor No. %1, ").arg(parameters.at(1).toInt()+1))
-                + (parameters.at(2).toInt() == 0 ? this->text_basic_actions.at(parameters.at(3).toInt()) : "[" + db->get_object_name(RPGDB::SKILLS,parameters.at(3).toInt()) + "]")
+                + (parameters.at(2).toInt() == 0 ? pick(this->text_basic_actions, parameters.at(3).toInt()) : "[" + db->get_object_name(RPGDB::SKILLS,parameters.at(3).toInt()) + "]")
                 + ", " + (parameters.at(4).toInt() == -2 ? "Last Target" : (parameters.at(4).toInt() == -1 ? "Random" : QString("Index %1").arg(parameters.at(4).toInt()+1)))
                 + (parameters.at(5).toInt() == 1 ? ", Execute Now" : "");
     else if (code == 340)

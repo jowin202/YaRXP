@@ -28,7 +28,20 @@ void TroopEventPage::setTroopPage(RPGEditorController *ec, int page_num)
     this->page_num = page_num;
 
     if (this->ecl == 0)
+    {
         this->ecl = new RPGEventListController(ec->get_db()->mc, this->ui->list);
+        connect(this->ui->button_add_command, &QPushButton::clicked, this->ecl, &RPGEventListController::insert_command);
+        //edits of the list go into the troop page
+        connect(this->ecl, &RPGEventListController::changed, this, [=]() {
+            QJsonArray page_array = this->ec->obj_get_jsonvalue(RPGDB::TROOPS, "@pages").toArray();
+            if (this->page_num < 0 || this->page_num >= page_array.count())
+                return;
+            QJsonObject page = page_array.at(this->page_num).toObject();
+            page.insert("@list", this->ecl->get_list());
+            page_array.replace(this->page_num, page);
+            this->ec->obj_set_jsonvalue(RPGDB::TROOPS, "@pages", page_array);
+        });
+    }
     this->ecl->fill_list(ec->obj_get_jsonvalue(RPGDB::TROOPS, "@pages").toArray().at(page_num).toObject().value("@list").toArray());
 
     this->update_condition();

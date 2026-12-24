@@ -9,6 +9,7 @@ IncreaseDecreaseDialog::IncreaseDecreaseDialog(RPGDB *db, int code, QJsonArray p
     ui(new Ui::IncreaseDecreaseDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->code = code;
     this->ui->widget_variable->setVariableWidget(db);
@@ -61,7 +62,7 @@ IncreaseDecreaseDialog::IncreaseDecreaseDialog(RPGDB *db, int code, QJsonArray p
             db->fill_combo(this->ui->combo, RPGDB::ARMORS, true, 3);
         }
 
-        this->ui->combo->setCurrentIndex(parameters.at(0).toInt()-1);
+        RPGDB::select_id(this->ui->combo, parameters.at(0).toInt());
 
         if (parameters.at(1).toInt() == 0) this->ui->radio_increase->setChecked(true);
         else this->ui->radio_decrease->setChecked(true);
@@ -93,7 +94,7 @@ IncreaseDecreaseDialog::IncreaseDecreaseDialog(RPGDB *db, int code, QJsonArray p
 
         db->fill_combo(this->ui->combo, RPGDB::ACTORS, true, 3);
         this->ui->combo->insertItem(0, "Entire Party");
-        this->ui->combo->setCurrentIndex(parameters.at(0).toInt());
+        RPGDB::select_id(this->ui->combo, parameters.at(0).toInt(), 1);
 
         if (parameters.at(1).toInt() == 0) this->ui->radio_increase->setChecked(true);
         else this->ui->radio_decrease->setChecked(true);
@@ -120,7 +121,7 @@ IncreaseDecreaseDialog::IncreaseDecreaseDialog(RPGDB *db, int code, QJsonArray p
         this->ui->label->setText("Actor:");
 
         db->fill_combo(this->ui->combo, RPGDB::ACTORS, true, 3);
-        this->ui->combo->setCurrentIndex(parameters.at(0).toInt()-1); //no entire party entry
+        RPGDB::select_id(this->ui->combo, parameters.at(0).toInt()); //no entire party entry
 
         if (parameters.at(2).toInt() == 0) this->ui->radio_increase->setChecked(true);
         else this->ui->radio_decrease->setChecked(true);

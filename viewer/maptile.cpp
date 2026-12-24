@@ -15,28 +15,38 @@ void MapTile::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
     Q_UNUSED(widget);
     Q_UNUSED(option);
 
-    QImage img1 = mc->get_tile_from_pos(this->pos, 0);
-    QImage img2 = mc->get_tile_from_pos(this->pos, 1);
-    QImage img3 = mc->get_tile_from_pos(this->pos, 2);
+    //MapView::paintEvent looked up the data for all tiles; scene()->render()
+    //(Save Map Pic) did not: then the tile looks up itself
+    QJsonArray own_values;
+    int own_width = 0, own_height = 0;
+    bool has_tiles = opt->cached ? opt->has_tiles : mc->paint_data(&own_values, &own_width, &own_height);
+    const QJsonArray &values = opt->cached ? opt->values : own_values;
+    int width = opt->cached ? opt->width : own_width;
+    int height = opt->cached ? opt->height : own_height;
 
     painter->fillRect(0,0,32,32, mc->getDB()->transparent);
 
-    painter->setOpacity(1.0);
-    painter->drawImage(0,0, img1);
-
-
-    if (!opt->current_and_below || opt->layer >= 1)
+    if (has_tiles)
     {
-        if (opt->layer < 1)
-            painter->setOpacity(0.5);
-        painter->drawImage(0,0, img2);
+        int index = this->pos.x() + this->pos.y() * width;
+        int layer_size = width * height;
 
-        if (!opt->current_and_below || opt->layer == 2)
+        painter->setOpacity(1.0);
+        mc->draw_tile(painter, values.at(index).toInt());
+
+        if (!opt->current_and_below || opt->layer >= 1)
         {
-            if (opt->layer < 2)
+            if (opt->layer < 1)
                 painter->setOpacity(0.5);
+            mc->draw_tile(painter, values.at(index + layer_size).toInt());
 
-            painter->drawImage(0,0, img3);
+            if (!opt->current_and_below || opt->layer == 2)
+            {
+                if (opt->layer < 2)
+                    painter->setOpacity(0.5);
+
+                mc->draw_tile(painter, values.at(index + 2 * layer_size).toInt());
+            }
         }
     }
 
@@ -46,13 +56,12 @@ void MapTile::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
         gridPen.setWidth(1);
         painter->setPen(gridPen);
         painter->drawRect(0,0,32,32);
-        QJsonObject event = mc->event_on_pos(pos);
-        if (event.contains("RXClass"))
+        bool has_event = opt->cached ? opt->event_tiles.contains(pos.x() + pos.y() * 65536)
+                                     : mc->event_on_pos(pos).contains("RXClass");
+        if (has_event)
         {
             painter->setOpacity(0.5);
             painter->fillRect(0,0,32,32, Qt::white);
-            painter->setOpacity(0.8);
-            //painter->drawImage(QPoint(0,0),event->get_event_pic());
             painter->setOpacity(1);
 
             QPen pen;
@@ -73,9 +82,7 @@ void MapTile::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
     }
 
     //starting position of the party
-    if (mc->getDB() != nullptr && mc->get_current_map_id() > 0
-            && mc->getDB()->get_start_map_id() == mc->get_current_map_id()
-            && mc->getDB()->get_start_pos() == this->pos)
+    if ((opt->cached ? opt->party_start : mc->party_start()) == this->pos)
     {
         painter->setOpacity(0.85);
         painter->setRenderHint(QPainter::Antialiasing, true);
@@ -91,9 +98,6 @@ void MapTile::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, Q
         painter->setBrush(Qt::NoBrush);
         painter->setRenderHint(QPainter::Antialiasing, false);
     }
-
-    //for debugging
-    //painter->drawRect(0,0,32,32);
 }
 
 QRectF MapTile::boundingRect() const

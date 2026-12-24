@@ -6,6 +6,7 @@ ButtonInputProcessingDialog::ButtonInputProcessingDialog(RPGDB *db, QJsonArray p
     ui(new Ui::ButtonInputProcessingDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->widget_variable->setVariableWidget(db);
     this->ui->widget_variable->setValue(parameters.at(0).toInt());
 }

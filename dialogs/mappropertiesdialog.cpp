@@ -17,6 +17,7 @@ MapPropertiesDialog::MapPropertiesDialog(RPGDB *db, RPGMapInfoController *mic, i
     ui(new Ui::MapPropertiesDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->mic = mic;
     this->db = db;
     this->id = id;
@@ -52,7 +53,7 @@ MapPropertiesDialog::MapPropertiesDialog(RPGDB *db, RPGMapInfoController *mic, i
             this->bgs_volume = map->object().value("@bgs").toObject().value("@volume").toInt();
 
             this->ui->spin_steps->setValue(map->object().value("@encounter_step").toInt());
-            this->ui->combo_tileset->setCurrentIndex(map->object().value("@tileset_id").toInt()-1);
+            RPGDB::select_id(this->ui->combo_tileset, map->object().value("@tileset_id").toInt());
 
             this->encounter_list = map->object().value("@encounter_list").toArray();
             this->fill_encounter_list();

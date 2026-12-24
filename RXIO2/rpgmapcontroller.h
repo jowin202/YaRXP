@@ -6,9 +6,12 @@
 #include <QPoint>
 #include <QPointF>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 
+class QPainter;
 class RPGDB;
 
 class RPGMapController : public QObject
@@ -42,6 +45,15 @@ public:
     QImage get_tile_from_pos(QPoint pos, int layer);
     QImage get_tile_from_id(int id);
 
+    //for painting the map: the tile data and size (false without map or tileset image)
+    bool paint_data(QJsonArray *values, int *width, int *height);
+    //draws a tile at (0,0) straight from the tileset or autotile image (no copy)
+    void draw_tile(QPainter *painter, int id) const;
+    //x + y * 65536 of every event of the map
+    QSet<int> event_tiles();
+    //the starting position of the party if it is on this map, else (-1,-1)
+    QPoint party_start();
+
 
     QJsonObject event_on_pos(QPoint pos);
 
@@ -55,6 +67,9 @@ public:
     QList<int> get_elements_in_rectangle(QRect rect, int fromlayer, int tolayer);
     void delete_elements_in_rectangle(QRect rect, int fromlayer, int tolayer);
     void put_elements_from_list(QPoint pos, QPoint rel_pos, QList<int> list, int fromlayer, int tolayer);
+    //fills the area of equal tiles around pos on one layer with the brush (repeated from pos);
+    //all shapes of an autotile count as equal. false if nothing changes
+    bool flood_fill(QPoint pos, QList<int> brush, int layer);
     void move_map_part(QRect rect, QPoint pos);
 
 
@@ -74,6 +89,8 @@ public:
     int get_current_map_id() { return this->current_map_id; }
 
 private:
+    int autotile_nn(const QJsonArray &data, QPoint pos, int layer, int width, int height);
+
     RPGDB *db = nullptr;
     QJsonDocument *doc = 0;
     int current_map_id = 0;

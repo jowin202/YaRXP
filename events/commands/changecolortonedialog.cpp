@@ -9,6 +9,7 @@ ChangeColorToneDialog::ChangeColorToneDialog(RPGDB *db, int code, QJsonArray par
     ui(new Ui::ChangeColorToneDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     Q_UNUSED(db);
     this->code = code;

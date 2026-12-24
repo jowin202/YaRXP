@@ -161,6 +161,7 @@ SOURCES += \
     events/eventlistitem.cpp \
     events/eventpage.cpp \
     events/eventdslserializer.cpp \
+    events/eventstructure.cpp \
     events/eventscriptserializer.cpp \
     events/commands/moveroutedialog.cpp \
     export/aiexporter.cpp \
@@ -318,6 +319,7 @@ HEADERS += \
     events/eventlistitem.h \
     events/eventpage.h \
     events/eventdslserializer.h \
+    events/eventstructure.h \
     events/eventscriptserializer.h \
     events/commands/moveroutedialog.h \
     export/aiexporter.h \

@@ -11,6 +11,7 @@ EditExpCurve::EditExpCurve(QWidget *parent) :
     ui(new Ui::EditExpCurve)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     connect(this->ui->spin_basis, SIGNAL(valueChanged(int)), this, SLOT(update_levels()));
     connect(this->ui->spin_inflation, SIGNAL(valueChanged(int)), this, SLOT(update_levels()));
 

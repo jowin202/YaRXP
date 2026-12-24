@@ -6,6 +6,7 @@ ScrollMapDialog::ScrollMapDialog(QJsonArray parameters, QWidget *parent) :
     ui(new Ui::ScrollMapDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->combo_dir->setCurrentIndex(parameters.at(0).toInt()/2-1);
     this->ui->spin_dist->setValue(parameters.at(1).toInt());
     this->ui->combo_speed->setCurrentIndex(parameters.at(2).toInt()-1);

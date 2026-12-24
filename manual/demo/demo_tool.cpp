@@ -147,7 +147,7 @@ int main(int argc, char **argv)
                     int i = mc.array_position(QPoint(x, y), l);
                     int id = values.at(i).toInt();
                     if (id >= 48 && id < 384)
-                        values[i] = id / 48 * 48 + Autotileset().get_id_by_neighbourhood(mc.get_autotile_nn(QPoint(x, y), l));
+                        values[i] = id / 48 * 48 + Autotileset::get_id_by_neighbourhood(mc.get_autotile_nn(QPoint(x, y), l));
                 }
         data.insert("values", values);
         map.insert("@data", data);

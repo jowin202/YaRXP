@@ -8,8 +8,9 @@ BattleProcessingDialog::BattleProcessingDialog(RPGDB *db, QJsonArray parameters,
     ui(new Ui::BattleProcessingDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     db->fill_combo(this->ui->combo_troop, RPGDB::TROOPS, true, 3);
-    this->ui->combo_troop->setCurrentIndex(parameters.at(0).toInt()-1);
+    RPGDB::select_id(this->ui->combo_troop, parameters.at(0).toInt());
 
     this->ui->check_escape->setChecked(parameters.at(1).toBool());
     this->ui->check_can_lose->setChecked(parameters.at(2).toBool());

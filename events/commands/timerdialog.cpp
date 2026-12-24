@@ -6,6 +6,7 @@ TimerDialog::TimerDialog(QJsonArray parameters, QWidget *parent) :
     ui(new Ui::TimerDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     if (parameters.at(0).toInt() == 0)
     {

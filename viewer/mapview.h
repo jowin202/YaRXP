@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QSettings>
+#include <QSet>
 
 #include <QAction>
 #include <QMenu>
@@ -34,6 +35,16 @@ struct tile_options {
     bool current_and_below;
     //bool dim;
     QPoint marked_tile; //events
+
+    //looked up once per paint of the view instead of once per tile
+    //(scene()->render() does not set them: the tiles look up themselves)
+    bool cached = false;
+    bool has_tiles = false;
+    QJsonArray values;
+    int width = 0;
+    int height = 0;
+    QSet<int> event_tiles; //x + y * 65536
+    QPoint party_start;
 };
 
 class MapView : public QGraphicsView
@@ -42,7 +53,7 @@ class MapView : public QGraphicsView
 public:
     MapView(QWidget *parent);
 
-    enum modes { PEN, SELECT, EVENT };
+    enum modes { PEN, SELECT, EVENT, FLOOD };
 
     void setDB(RPGDB *db) { this->db = db; this->mc.setDB(db); }
 
@@ -56,6 +67,7 @@ public:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
     tile_options opt;
 
@@ -65,6 +77,7 @@ public:
     void shift(int dir, int n)
     {
         if (!mc.current_map_is_valid()) return;
+        this->commit_selection(); //the tiles of a floating selection would be lost
         this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
         if (dir == LEFT || dir == RIGHT) this->mc.shift_map(dir==LEFT ? -n : n,0);
         else if (dir == UP || dir == DOWN) this->mc.shift_map(0,dir==UP ? -n : n);
@@ -73,6 +86,7 @@ public:
     void extend(int dir,int n)
     {
         if (!mc.current_map_is_valid()) return;
+        this->commit_selection(); //the tiles of a floating selection would be lost
         this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
         if (dir == RIGHT) this->mc.set_size(this->mc.get_width()+n,this->mc.get_height());
         else if (dir == DOWN) this->mc.set_size(this->mc.get_width(),this->mc.get_height()+n);
@@ -83,6 +97,7 @@ public:
     void crop(int dir, int n)
     {
         if (!mc.current_map_is_valid()) return;
+        this->commit_selection(); //the tiles of a floating selection would be lost
         //at least one row/column has to remain
         if ((dir == LEFT || dir == RIGHT) && n >= this->mc.get_width()) return;
         if ((dir == UP || dir == DOWN) && n >= this->mc.get_height()) return;
@@ -114,6 +129,7 @@ public:
         this->undo.clear(id); //id might be reused for a new map
     }
 signals:
+    void mode_changed(int mode); //also when the view switches by itself (picking a tile switches to the pen)
     void zoom_in();
     void zoom_out();
     void one_tile_selected(int);
@@ -192,13 +208,9 @@ public slots:
             if (data.length() < 2 || data.at(0) <= 0 || data.at(1) <= 0 || data.length() != 3*data.at(0)*data.at(1)+2)
                 return;
 
-            if (this->select_rectangle != 0)
-            {
-                //save current selection
-                this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
-                this->select_rectangle->save_to_map();
-                this->kill_select_rectangle();
-            }
+            this->commit_selection(); //its undo step was made when it was lifted
+            //the pasted tiles float until they are put down: one undo step for the paste
+            this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
 
             this->set_mode(SELECT);
             this->select_rectangle = new MapSelectRectangle(&this->mc,0,0);
@@ -227,6 +239,17 @@ public slots:
                     tile->update();
             }
         }
+    }
+    //a floating selection (lifted or pasted tiles) is put down into the map,
+    //before the map data is used (saving, map tools)
+    void commit_selection()
+    {
+        if (this->select_rectangle == 0 || !mc.current_map_is_valid()) return;
+        this->select_rectangle->save_to_map();
+        this->kill_select_rectangle();
+        //selected and put down at the same place: nothing to undo
+        this->undo.drop_if_top(mc.get_current_map_id(), mc.current_map()->object());
+        this->scene()->update();
     }
     void do_set_start()
     {

@@ -8,13 +8,14 @@ ShowTextDialog::ShowTextDialog(QWidget *parent, int code) :
     ui(new Ui::ShowTextDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     if (code == 108 || code == 408)
     {
         this->setWindowTitle("Comment");
     }
     else if (code == 355 || code == 655)
     {
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
         QFont font(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 #else
         QFont font;

@@ -10,6 +10,7 @@ MapLocationFinderDialog::MapLocationFinderDialog(RPGDB *db, int id, int x, int y
     ui(new Ui::MapLocationFinderDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
 
     this->x = x;

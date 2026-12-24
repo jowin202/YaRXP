@@ -188,6 +188,12 @@
          <property name="enabled">
           <bool>false</bool>
          </property>
+         <property name="minimum">
+          <number>0</number>
+         </property>
+         <property name="maximum">
+          <number>59</number>
+         </property>
         </widget>
        </item>
        <item>
@@ -357,6 +363,12 @@
         <widget class="QSpinBox" name="spin_var_const">
          <property name="enabled">
           <bool>false</bool>
+         </property>
+         <property name="minimum">
+          <number>-99999999</number>
+         </property>
+         <property name="maximum">
+          <number>99999999</number>
          </property>
         </widget>
        </item>
@@ -767,6 +779,12 @@
       <widget class="QSpinBox" name="spin_gold">
        <property name="enabled">
         <bool>false</bool>
+       </property>
+       <property name="minimum">
+        <number>0</number>
+       </property>
+       <property name="maximum">
+        <number>9999999</number>
        </property>
       </widget>
      </item>

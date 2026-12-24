@@ -1,0 +1,141 @@
+# Changelog
+
+## X-mas Update 2026 (2026-12-24)
+
+This update makes event command lists work with whole commands and blocks. It also stops dialogs from silently changing commands when they are only opened and confirmed. It fixes memory leaks and a crash, and makes the map editor faster.
+
+### Event command lists
+
+This applies to the command lists of event pages, common events and troop pages.
+
+**Blocks stay intact**
+
+- A selection always covers whole commands. Selecting one line of a block (Conditional Branch, Show Choices, Loop, Battle Processing) selects the whole block: its head, every branch and its end. A single *Branch End*, *Else* or *When* line can no longer be deleted on its own.
+- Lines that belong to a command move, copy and delete together with it: the text lines of *Show Text*, *Comment* and *Script*, and the steps of a *Set Move Route*.
+- The empty line at the end of a branch and at the end of the list cannot be deleted.
+
+**Inserting**
+
+A new command (the *Add Command* button, the Insert key or a double-click on an empty line) goes above the current line, with the indentation of that place:
+
+| Current line | New command goes |
+|---|---|
+| an ordinary command | above it |
+| *Else*, *When [...]* or *When Cancel* | to the first line of that branch |
+| *Branch End* | to the end of the last branch |
+| a text, script or move route line | above the whole command |
+
+Double-clicking a *Branch End*, *Else* or text line edits the command it belongs to.
+
+**Moving**
+
+*Move Up* and *Move Down* (Alt+Up and Alt+Down) move the selected commands as a unit. They swap places with the neighbouring command. When they reach a block, they move into it (to its first or last branch) or out of it, and the indentation is adjusted.
+
+**Copying and pasting**
+
+- Copy and Cut take whole commands. Paste fits the indentation to the place where the commands are inserted.
+- Copied commands are also put on the system clipboard as event script text, so they can be pasted into a text editor.
+- Cut only deletes what could actually be copied.
+
+**Undo and the context menu**
+
+- The list has its own undo and redo, up to 200 steps. A change made in a command dialog is one step. Reloading a page from YAML can also be undone.
+- A context menu offers every action: Insert, Edit, Cut, Copy, Paste, Delete, Move Up, Move Down, Select All, Undo and Redo.
+
+**Shortcuts**
+
+| Key | Action |
+|---|---|
+| Insert | Insert command |
+| Enter, Return, Space | Edit command |
+| Delete, Backspace | Delete |
+| Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy, paste |
+| Alt+Up, Alt+Down | Move up or down |
+| Ctrl+A | Select all |
+| Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |
+
+On macOS, use Cmd instead of Ctrl.
+
+**Editing block commands keeps their content**
+
+- *Conditional Branch*: switching *Else* on adds an empty Else branch. Switching it off removes the Else branch together with its commands.
+- *Show Choices*: every remaining choice keeps the commands of its branch. A *When Cancel* branch is kept or added when cancelling branches.
+- *Battle Processing*: the *Escape* and *Lose* branches are added or removed, and the commands of the remaining branches stay.
+- *Show Text*, *Comment* and *Script*: an empty text becomes one empty line.
+- Common events and troop pages now have an *Add Command* button.
+
+### Opening and confirming a dialog no longer changes the command
+
+Opening a command dialog and clicking OK without changing anything now leaves the command as it was. This was checked on about 100,900 commands, see the last section. Before, these cases changed or lost data:
+
+- **Common events and troop pages:** changes made in their command lists were not stored, so they were lost.
+- **Switches and variables:** an ID beyond the list of names became 0. This happened in every switch or variable selector and in event page conditions.
+- **Database references:** an item, weapon, armor, actor, skill, state, troop, animation, class, enemy, common event or tileset that no longer exists in the database became 0. Such IDs now show as numbered entries and are kept.
+- **Events:** an event that is not on the map became the player. This could be an event that was deleted, or one from another map while a common event is edited. It affected *Set Move Route*, *Conditional Branch*, *Control Variables*, *Set Event Location* and *Show Animation*. Such events are now kept as "(not on this map)".
+- **Number limits:** values above 99 were cut to 99, and negative values were cut to 0. This hit the variable constant and gold in *Conditional Branch*, and the constant and random range in *Control Variables*. These now allow ±99,999,999, gold up to 9,999,999, and seconds 0–59. Event page variable conditions now allow ±99,999,999.
+- **Show Choices:** extra parameters written by other tools, and choices beyond the fourth, are kept.
+- **Change Equipment:** equipment the actor's class cannot equip is kept.
+- **Audio and graphics not in the project folder** (for example from the RTP):
+  - The audio dialog did nothing on OK. The file now shows as "(not in the folder)" and is kept.
+  - The image dialog turned such a file into "(None)". It now keeps it the same way.
+- **Weather (Pokémon Essentials types 4–8):** the dialog dropped a parameter, so the power took the place of the type. These types are now kept and named: Blizzard, Sandstorm, Heavy Rain, Sun and Fog.
+- **Set Move Route:** when the lines that show the route steps are missing in the data, they are added. The game ignores these lines.
+
+### Stability and memory
+
+- **Crash fix:** event pages using Essentials weather types 4–8 could crash YaRXP when opened. In general, a value that a command's text does not know now shows as `[n]` instead of reading past the end of a table.
+- **Memory leaks:**
+  - Closed dialogs are now freed. Before, every opened dialog stayed in memory until YaRXP was closed, including its switch and variable lists. Memory grew with every dialog, to several GB in long sessions.
+  - This covers the event dialog with all its pages, every event command dialog, the command chooser, the audio, image and graphic pickers, map properties, search, the map location finder, and the sub-dialogs of the database editors.
+  - The troop editor no longer keeps the pages of previously shown troops.
+- **Script editor:**
+  - Viewing a script no longer writes it back into the database. Before, just browsing scripts changed `Scripts.rxdata`.
+  - Scripts are shown as plain text, so a script that looks like HTML is no longer changed on save.
+  - Exporting scripts handles names with characters that are not allowed in file names, such as `/` or `:`, and reports files that could not be written.
+
+### Map editor
+
+- **Flood fill:**
+  - The tool fills the connected area of equal tiles on the current layer with the selected tile or tile pattern. Autotiles count as equal by their kind.
+  - The pattern repeats from the clicked tile, and autotile borders are adjusted. One fill is one undo step.
+  - A right click picks tiles, like with the pen.
+- **Toolbar:** the toolbar and the menu now follow the current mode, for example when picking a tile switches to the pen.
+- **Selections:**
+  - Lifting tiles makes the undo step, so undo restores the map from before the move.
+  - A click without dragging only deselects.
+  - Saving or closing with lifted or pasted tiles that are not put down no longer leaves a hole in the map.
+  - Shift, extend, crop, changing the map and exporting put such tiles down first.
+- **Speed:**
+  - Maps draw about 2–2.5 times faster, with identical pixels. Tiles come straight from the tileset image, and the map data, events and start position are looked up once per redraw instead of once per tile. In event mode, a redraw no longer searches all events for every tile.
+  - The pen is about 3–4 times faster, because a stroke no longer copies the map data.
+  - Changing the map size takes linear time instead of quadratic time in the map size.
+  - Autotile borders are computed without creating images.
+
+### For developers
+
+- `events/eventstructure.h/.cpp` contains the new `EventStructure` class. It reads the indent-based structure of a command list: commands, continuation lines, branch headers, ends and empty lines. It is used for selections, the insert position, moving, copy checks and the block dialogs.
+- `RPGEventListController` was rewritten:
+  - It has the actions, the context menu and undo.
+  - It emits `changed()` after edits, which common events and troops use to store the list.
+  - It takes a parent object.
+- `RPGDB::select_id()` and `RPGDB::select_event()` select an ID in a combo box and keep IDs that the box does not contain.
+- Dialogs that are opened with `show()` set `Qt::WA_DeleteOnClose` in their constructor. Create them with `new` and do not use the pointer after the dialog has closed.
+- `MapView::paintEvent()` fills a per-redraw cache in `tile_options`, which `MapTile::paint()` uses. `scene()->render()`, used by *Save Map Pic*, still works without the cache.
+- Other additions: `MapView::commit_selection()`, `MapView::mode_changed()`, `UndoDB::drop_if_top()`, `Autotileset::get_id_by_neighbourhood()` (now static), and `RPGMapController::flood_fill()`.
+- Build warnings: `Q_OS_MAC` is replaced by `Q_OS_MACOS`, and a missing `override` was added.
+
+### How this was tested
+
+An offscreen test program ran these checks on copies of seven RPG Maker XP projects: Pokémon Essentials and Pokémon fan games.
+
+| Check | What it covered | Result |
+|---|---|---|
+| Block structure | about 36,000 command lists and 680,000 moves | all stayed consistent, every move could be undone |
+| Command list edits | about 2,200 lists and 395,000 random edits | no errors |
+| Event pages | about 29,700 pages opened and confirmed | none changed |
+| Command dialogs | about 100,900 dialogs opened and confirmed with OK | none changed, apart from the *Set Move Route* step lines that were added once |
+| Event dialogs | 2,547 opened and closed | all unchanged and freed; additionally checked under macOS Guard Malloc |
+| Map drawing | about 3,400 images | pixel-identical to the old drawing code |
+| Map resizing | about 3,400 resizes | identical to the old algorithm |
+| Pen and flood fill | pen strokes and flood fills | pen identical to the old code; flood fills correct |
+| Selections | lift, move, delete, shift, pen and flood fill, each followed by undo | all restored the original map |

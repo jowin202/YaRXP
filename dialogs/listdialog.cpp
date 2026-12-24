@@ -8,6 +8,7 @@ ListDialog::ListDialog(RPGDB *db, QWidget *parent) :
     ui(new Ui::ListDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
 }
 

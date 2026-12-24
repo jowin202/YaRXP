@@ -8,6 +8,7 @@ ChangeStateDialog::ChangeStateDialog(RPGDB *db, int code, QJsonArray parameters,
     ui(new Ui::ChangeStateDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->code = code;
 
@@ -20,7 +21,7 @@ ChangeStateDialog::ChangeStateDialog(RPGDB *db, int code, QJsonArray parameters,
     {
         db->fill_combo(this->ui->comboBox, RPGDB::ACTORS, true, 3);
         this->ui->comboBox->insertItem(0, "Entire Party");
-        this->ui->comboBox->setCurrentIndex(parameters.at(0).toInt());
+        RPGDB::select_id(this->ui->comboBox, parameters.at(0).toInt(), 1);
     }
     else if (code == 333)
     {
@@ -37,7 +38,7 @@ ChangeStateDialog::ChangeStateDialog(RPGDB *db, int code, QJsonArray parameters,
         this->ui->radio_add->setText("Learn");
         this->ui->radio_remove->setText("Forget");
         db->fill_combo(this->ui->comboBox, RPGDB::ACTORS, true, 3);
-        this->ui->comboBox->setCurrentIndex(parameters.at(0).toInt()-1);
+        RPGDB::select_id(this->ui->comboBox, parameters.at(0).toInt());
 
     }
 
@@ -46,7 +47,7 @@ ChangeStateDialog::ChangeStateDialog(RPGDB *db, int code, QJsonArray parameters,
     else
         this->ui->radio_remove->setChecked(true);
 
-    this->ui->combo_state->setCurrentIndex(parameters.at(2).toInt()-1);
+    RPGDB::select_id(this->ui->combo_state, parameters.at(2).toInt());
 }
 
 ChangeStateDialog::~ChangeStateDialog()

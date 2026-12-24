@@ -8,8 +8,9 @@ ChangeActorNameDialog::ChangeActorNameDialog(RPGDB *db, QJsonArray parameters, Q
     ui(new Ui::ChangeActorNameDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     db->fill_combo(this->ui->combo_actor, RPGDB::ACTORS, true, 3);
-    this->ui->combo_actor->setCurrentIndex(parameters.at(0).toInt()-1);
+    RPGDB::select_id(this->ui->combo_actor, parameters.at(0).toInt());
     this->ui->line_name->setText(parameters.at(1).toString());
 }
 

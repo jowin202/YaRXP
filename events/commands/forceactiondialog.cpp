@@ -8,6 +8,7 @@ ForceActionDialog::ForceActionDialog(RPGDB *db, QJsonArray parameters, QWidget *
     ui(new Ui::ForceActionDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     db->fill_combo(this->ui->combo_skill, RPGDB::SKILLS, true, 3);
 
     if (parameters.at(0).toInt() == 0)
@@ -29,7 +30,7 @@ ForceActionDialog::ForceActionDialog(RPGDB *db, QJsonArray parameters, QWidget *
     else
     {
         this->ui->radio_skill->setChecked(true);
-        this->ui->combo_skill->setCurrentIndex(parameters.at(3).toInt()-1);
+        RPGDB::select_id(this->ui->combo_skill, parameters.at(3).toInt());
     }
 
     this->ui->combo_target->setCurrentIndex(parameters.at(4).toInt()+2);

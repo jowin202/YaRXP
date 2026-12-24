@@ -6,6 +6,7 @@ SpinSpinDialog::SpinSpinDialog(int code, QJsonArray parameters, QWidget *parent)
     ui(new Ui::SpinSpinDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     if (code == 206)
     {

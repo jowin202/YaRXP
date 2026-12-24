@@ -10,6 +10,7 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
     ui(new Ui::ConditionalBranchDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->ui->check_else_branch->setChecked(else_branch);
 
@@ -80,11 +81,7 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
     keys = QStringList(m.values());
 
     for (QString key : keys)
-    {
         this->ui->combo_character->addItem(QString("%1: ").arg(key.toInt(), 3,10,QChar('0')) + events.value(key).toObject().value("@name").toString(), key.toInt());
-        if (parameters.at(1).toInt() == key.toInt())
-            this->ui->combo_character->setCurrentIndex(this->ui->combo_character->count()-1);
-    }
 
     if (parameters.at(0).toInt() == 0)
     {
@@ -139,7 +136,7 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
     {
         //Actors
         this->ui->radio_actor->setChecked(true);
-        this->ui->combo_actor->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->combo_actor, parameters.at(1).toInt());
 
         if (parameters.at(2).toInt() == 0)
             this->ui->radio_actor_in_party->setChecked(true);
@@ -151,22 +148,22 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
         else if (parameters.at(2).toInt() == 2)
         {
             this->ui->radio_actor_skill->setChecked(true);
-            this->ui->combo_actor_skill->setCurrentIndex(parameters.at(3).toInt()-1);
+            RPGDB::select_id(this->ui->combo_actor_skill, parameters.at(3).toInt());
         }
         else if (parameters.at(2).toInt() == 3)
         {
             this->ui->radio_actor_weapons->setChecked(true);
-            this->ui->combo_actor_weapon->setCurrentIndex(parameters.at(3).toInt()-1);
+            RPGDB::select_id(this->ui->combo_actor_weapon, parameters.at(3).toInt());
         }
         else if (parameters.at(2).toInt() == 4)
         {
             this->ui->radio_actor_armor->setChecked(true);
-            this->ui->combo_actor_armor->setCurrentIndex(parameters.at(3).toInt()-1);
+            RPGDB::select_id(this->ui->combo_actor_armor, parameters.at(3).toInt());
         }
         else if (parameters.at(2).toInt() == 5)
         {
             this->ui->radio_actor_state->setChecked(true);
-            this->ui->combo_actor_state->setCurrentIndex(parameters.at(3).toInt()-1);
+            RPGDB::select_id(this->ui->combo_actor_state, parameters.at(3).toInt());
         }
     }
     else if (parameters.at(0).toInt() == 5)
@@ -179,7 +176,7 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
         else //state
             this->ui->radio_enemy_state->setChecked(true);
 
-        this->ui->combo_enemy_state->setCurrentIndex(parameters.at(3).toInt()-1);
+        RPGDB::select_id(this->ui->combo_enemy_state, parameters.at(3).toInt());
     }
     else if (parameters.at(0).toInt() == 6)
     {
@@ -187,9 +184,7 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
         this->ui->radio_character->setChecked(true);
         this->ui->combo_character_direction->setCurrentIndex(parameters.at(2).toInt()/2-1);
 
-        if (parameters.at(1).toInt() == 0)
-            this->ui->combo_character->setCurrentIndex(1); //this event is coded as value 0
-        //other events are coded before the loop
+        RPGDB::select_event(this->ui->combo_character, parameters.at(1).toInt());
     }
     else if (parameters.at(0).toInt() == 7)
     {
@@ -202,19 +197,19 @@ ConditionalBranchDialog::ConditionalBranchDialog(RPGDB *db, RPGMapController *mc
     {
         //item
         this->ui->radio_item->setChecked(true);
-        this->ui->combo_item->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->combo_item, parameters.at(1).toInt());
     }
     else if (parameters.at(0).toInt() == 9)
     {
         //weapon
         this->ui->radio_weapon->setChecked(true);
-        this->ui->combo_weapon->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->combo_weapon, parameters.at(1).toInt());
     }
     else if (parameters.at(0).toInt() == 10)
     {
         //armor
         this->ui->radio_armor->setChecked(true);
-        this->ui->combo_armor->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->combo_armor, parameters.at(1).toInt());
     }
     else if (parameters.at(0).toInt() == 11)
     {

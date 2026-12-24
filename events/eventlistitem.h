@@ -76,10 +76,14 @@ private:
                                    "Through ON", "Through OFF", "Always on Top ON", "Always on Top OFF", "Graphic: ",
                                    "Change Opacity: ", "Change Blending: ", "SE: ", "Script: " };
 
-    QStringList text_weather = { "None", "Rain", "Storm", "Snow" };
+    QStringList text_weather = { "None", "Rain", "Storm", "Snow",
+                                 "Blizzard", "Sandstorm", "Heavy Rain", "Sun", "Fog" }; //4-8: Pokémon Essentials
     QStringList text_basic_actions = { "Attack", "Defend", "Escape", "Do Nothing" };
     QStringList text_equipment = { "Weapon", "Shield", "Helmet", "Body Armor", "Accessory" };
 
+
+    QJsonObject line(int row); //another line of the list
+    void replace_lines(int first, int last, const QJsonArray &rows); //lines first..last (none if last < first)
 
     QJsonObject obj;
     RPGDB *db;

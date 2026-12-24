@@ -8,59 +8,35 @@ ChangeEquipmentDialog::ChangeEquipmentDialog(RPGDB *db, QJsonArray parameters, Q
     ui(new Ui::ChangeEquipmentDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->db = db;
 
     db->fill_combo(this->ui->combo_actor, RPGDB::ACTORS, true, 3);
-    this->ui->combo_actor->setCurrentIndex(parameters.at(0).toInt()-1);
+    RPGDB::select_id(this->ui->combo_actor, parameters.at(0).toInt());
     this->update_combos();
 
 
 
-    if (parameters.at(1).toInt() == 0)
-    {
-        this->ui->radio_weapon->setChecked(true);
-        for (int i = 0; i < this->ui->combo_weapon->count(); i++)
+    //equipment the class cannot equip (or that was deleted) still gets an
+    //entry, so that OK keeps it instead of turning it into (None)
+    auto select = [=](QComboBox *combo, int type, int id) {
+        int index = combo->findData(id);
+        if (index < 0)
         {
-            if (this->ui->combo_weapon->itemData(i).toInt() == parameters.at(2).toInt())
-                this->ui->combo_weapon->setCurrentIndex(i);
+            combo->addItem(QString("%1: %2").arg(id, 3, 10, QChar('0')).arg(db->get_object_name(type, id)), id);
+            index = combo->count() - 1;
         }
-    }
-    else if (parameters.at(1).toInt() == 1)
+        combo->setCurrentIndex(index);
+    };
+    int id = parameters.at(2).toInt();
+    switch (parameters.at(1).toInt())
     {
-        this->ui->radio_shield->setChecked(true);
-        for (int i = 0; i < this->ui->combo_shield->count(); i++)
-        {
-            if (this->ui->combo_shield->itemData(i).toInt() == parameters.at(2).toInt())
-                this->ui->combo_shield->setCurrentIndex(i);
-        }
-    }
-    else if (parameters.at(1).toInt() == 2)
-    {
-        this->ui->radio_helmet->setChecked(true);
-        for (int i = 0; i < this->ui->combo_helmet->count(); i++)
-        {
-            if (this->ui->combo_helmet->itemData(i).toInt() == parameters.at(2).toInt())
-                this->ui->combo_helmet->setCurrentIndex(i);
-        }
-    }
-    else if (parameters.at(1).toInt() == 3)
-    {
-        this->ui->radio_body_armor->setChecked(true);
-        for (int i = 0; i < this->ui->combo_body_armor->count(); i++)
-        {
-            if (this->ui->combo_body_armor->itemData(i).toInt() == parameters.at(2).toInt())
-                this->ui->combo_body_armor->setCurrentIndex(i);
-        }
-    }
-    else if (parameters.at(1).toInt() == 4)
-    {
-        this->ui->radio_accessory->setChecked(true);
-        for (int i = 0; i < this->ui->combo_accessory->count(); i++)
-        {
-            if (this->ui->combo_accessory->itemData(i).toInt() == parameters.at(2).toInt())
-                this->ui->combo_accessory->setCurrentIndex(i);
-        }
+    case 0: this->ui->radio_weapon->setChecked(true); select(this->ui->combo_weapon, RPGDB::WEAPONS, id); break;
+    case 1: this->ui->radio_shield->setChecked(true); select(this->ui->combo_shield, RPGDB::ARMORS, id); break;
+    case 2: this->ui->radio_helmet->setChecked(true); select(this->ui->combo_helmet, RPGDB::ARMORS, id); break;
+    case 3: this->ui->radio_body_armor->setChecked(true); select(this->ui->combo_body_armor, RPGDB::ARMORS, id); break;
+    case 4: this->ui->radio_accessory->setChecked(true); select(this->ui->combo_accessory, RPGDB::ARMORS, id); break;
     }
 
 }

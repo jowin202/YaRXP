@@ -8,9 +8,10 @@ NameInputProcessingDialog::NameInputProcessingDialog(RPGDB *db, QJsonArray param
     ui(new Ui::NameInputProcessingDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     db->fill_combo(this->ui->comboBox, RPGDB::ACTORS, true, 3);
-    this->ui->comboBox->setCurrentIndex(parameters.at(0).toInt()-1);
+    RPGDB::select_id(this->ui->comboBox, parameters.at(0).toInt());
     this->ui->spinBox->setValue(parameters.at(1).toInt());
 }
 

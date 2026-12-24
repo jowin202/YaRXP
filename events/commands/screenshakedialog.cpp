@@ -6,6 +6,7 @@ ScreenShakeDialog::ScreenShakeDialog(QJsonArray parameters, QWidget *parent) :
     ui(new Ui::ScreenShakeDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->spin_power->setValue(parameters.at(0).toInt());
     this->ui->spin_speed->setValue(parameters.at(1).toInt());
     this->ui->spin_time->setValue(parameters.at(2).toInt());

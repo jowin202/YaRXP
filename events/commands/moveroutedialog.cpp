@@ -14,14 +14,23 @@
 #include "dialogs/combodialog.h"
 
 
+//a name from a text table, a value it does not know shows as number
+static QString pick(const QStringList &names, int index)
+{
+    if (index >= 0 && index < names.count())
+        return names.at(index);
+    return QString("[%1]").arg(index);
+}
+
 MoveRouteDialog::MoveRouteDialog(RPGDB *db, RPGMapController *mc, QJsonArray parameters, QWidget *parent) :
     QWidget(parent),
     ui(new Ui::MoveRouteDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     QFont font(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 #else
     QFont font("Monospace");
@@ -97,17 +106,9 @@ MoveRouteDialog::MoveRouteDialog(RPGDB *db, RPGMapController *mc, QJsonArray par
 
         this->ui->combo_event->addItem("Player", -1);
         this->ui->combo_event->addItem("This event", 0);
-        if (parameters.at(0).toInt() == -1)
-            this->ui->combo_event->setCurrentIndex(0);
-        if (parameters.at(0).toInt() == 0)
-            this->ui->combo_event->setCurrentIndex(1);
-
         for (QString key : keys)
-        {
             this->ui->combo_event->addItem(QString("%1: ").arg(key.toInt(), 3,10,QChar('0')) + events.value(key).toObject().value("@name").toString(), key.toInt());
-            if (parameters.at(0).toInt() == key.toInt())
-                this->ui->combo_event->setCurrentIndex(this->ui->combo_event->count()-1);
-        }
+        RPGDB::select_event(this->ui->combo_event, parameters.at(0).toInt());
     }
 
     this->ui->check_skippable->setChecked(parameters.at(1).toObject().value("@skippable").toBool());
@@ -148,12 +149,12 @@ void MoveRouteDialog::fill_list()
         else if (code == 41)
             text += QString("'%1', %2, %3, %4").arg(p.at(0).toString()).arg(p.at(1).toInt()).arg(p.at(2).toInt()).arg(p.at(3).toInt());
         else if (code == 43)
-            text += this->text_blend.at(p.at(0).toInt());
+            text += pick(this->text_blend, p.at(0).toInt());
         else if (code == 44)
             text += QString("'%1', %2, %3").arg(p.at(0).toObject().value("@name").toString()).arg(p.at(0).toObject().value("@volume").toInt()).arg(p.at(0).toObject().value("@pitch").toInt());
         else if (code == 45)
             text += p.at(0).toString();
-        this->ui->listWidget->addItem("@>" + this->text_move_routes.at(code) + text);
+        this->ui->listWidget->addItem("@>" + pick(this->text_move_routes, code) + text);
     }
     this->ui->listWidget->addItem("@>"); //add last element manually;
 }

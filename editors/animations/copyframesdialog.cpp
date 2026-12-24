@@ -6,6 +6,7 @@ CopyFramesDialog::CopyFramesDialog(int max_frames, bool true_for_copy_false_for_
     ui(new Ui::CopyFramesDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->spin_from->setMaximum(max_frames);
     this->ui->spin_to->setMaximum(max_frames);
     this->ui->spin_dest->setMaximum(max_frames);

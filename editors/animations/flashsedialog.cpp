@@ -12,6 +12,7 @@ FlashSEDialog::FlashSEDialog(RPGEditorController *ec, int row, QJsonObject timin
     ui(new Ui::FlashSEDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->label_color->setAutoFillBackground(true);
 
     this->ec = ec;

@@ -8,6 +8,7 @@ ShowBattleAnimationDialog::ShowBattleAnimationDialog(RPGDB *db, QJsonArray param
     ui(new Ui::ShowBattleAnimationDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     db->fill_combo(this->ui->combo_animation, RPGDB::ANIMATIONS, true, 3);
 
     if (parameters.at(0).toInt() == 0)
@@ -21,7 +22,7 @@ ShowBattleAnimationDialog::ShowBattleAnimationDialog(RPGDB *db, QJsonArray param
         this->ui->combo_actor->setCurrentIndex(parameters.at(1).toInt()+1);
     }
 
-    this->ui->combo_animation->setCurrentIndex(parameters.at(2).toInt()-1);
+    RPGDB::select_id(this->ui->combo_animation, parameters.at(2).toInt());
 }
 
 ShowBattleAnimationDialog::~ShowBattleAnimationDialog()

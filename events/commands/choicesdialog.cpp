@@ -6,6 +6,8 @@ ChoicesDialog::ChoicesDialog(QJsonArray parameters, QWidget *parent) :
     ui(new Ui::ChoicesDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
+    this->parameters = parameters;
 
     if (parameters.at(0).toArray().count() >= 1)
         this->ui->lineEdit->setText(parameters.at(0).toArray().at(0).toString());
@@ -46,6 +48,10 @@ void ChoicesDialog::on_button_ok_clicked()
         c.append(this->ui->lineEdit_2->text());
         c.append(this->ui->lineEdit_3->text());
         c.append(this->ui->lineEdit_4->text());
+        //more than four choices (made by a script or plugin) are not shown, keep them
+        QJsonArray choices = this->parameters.at(0).toArray();
+        for (int i = 4; i < choices.count(); i++)
+            c.append(choices.at(i));
     }
     else if (this->ui->lineEdit_3->text() != "")
     {
@@ -78,6 +84,12 @@ void ChoicesDialog::on_button_ok_clicked()
         p.append(4);
     else if (this->ui->radioButton_6->isChecked())
         p.append(5);
+    else
+        p.append(this->parameters.at(1).toInt());
+
+    //parameters this dialog does not know stay as they are
+    for (int i = 2; i < this->parameters.count(); i++)
+        p.append(this->parameters.at(i));
 
     this->close();
     emit ok_clicked(p);

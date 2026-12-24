@@ -15,6 +15,7 @@ ImageChooserDialog::ImageChooserDialog(RPGDB *db, QString character_name, int ch
     ui(new Ui::ImageChooserDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
     this->character_name = character_name;
     this->ui->slider_hue->setValue(character_hue);

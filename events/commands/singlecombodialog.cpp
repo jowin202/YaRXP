@@ -8,13 +8,14 @@ SingleComboDialog::SingleComboDialog(RPGDB *db, int code, int current, QWidget *
     ui(new Ui::SingleComboDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->code = code;
     if (code == 117)
     {
         this->setWindowTitle("Call Common Event");
         this->ui->label->setText("Common Event: ");
         db->fill_combo(this->ui->comboBox, RPGDB::COMMONEVENTS, true, 3);
-        this->ui->comboBox->setCurrentIndex(current-1); //hope this works -.-
+        RPGDB::select_id(this->ui->comboBox, current);
     }
     else if (code == 314)
     {
@@ -22,7 +23,7 @@ SingleComboDialog::SingleComboDialog(RPGDB *db, int code, int current, QWidget *
         this->ui->label->setText("Actor: ");
         db->fill_combo(this->ui->comboBox, RPGDB::ACTORS, true, 3);
         this->ui->comboBox->insertItem(0, "Entire Party", 0);
-        this->ui->comboBox->setCurrentIndex(current); //not minus 1 here, hope this works -.-
+        RPGDB::select_id(this->ui->comboBox, current, 1);
     }
     else if (code == 334)
     {

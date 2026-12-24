@@ -13,6 +13,7 @@ ImageDialog::ImageDialog(RPGDB *db, int mode, QString current_image_file, QWidge
     ui(new Ui::ImageDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->db = db;
     this->mode = mode;
@@ -141,23 +142,47 @@ void ImageDialog::set_fog_options(int fog_sx, int fog_sy, int fog_opacity, int f
 void ImageDialog::update_image_list()
 {
     this->ui->list->clear();
-    this->ui->list->addItem("(None)");
+    //the stored name (without extension) is the item's data
+    QListWidgetItem *none = new QListWidgetItem("(None)");
+    none->setData(Qt::UserRole, QString());
+    this->ui->list->addItem(none);
 
     if (mode == EVENTPAGE)
-        this->ui->list->addItem("(Tileset)");
+    {
+        QListWidgetItem *tileset = new QListWidgetItem("(Tileset)");
+        tileset->setData(Qt::UserRole, QString("(Tileset)"));
+        this->ui->list->addItem(tileset);
+    }
 
     QDir pics_dir(folder_name);
 
     QStringList entries = pics_dir.entryList(QDir::Filter::NoFilter, QDir::SortFlag::Name);
-    for (QString entry : entries)
+    for (const QString &entry : entries)
     {
         if (entry == "." || entry == "..") continue;
-        this->ui->list->addItem(entry);
+        QListWidgetItem *item = new QListWidgetItem(entry);
+        item->setData(Qt::UserRole, QFileInfo(entry).completeBaseName());
+        this->ui->list->addItem(item);
         if (this->current == QFileInfo(entry).completeBaseName())
-        {
-            this->ui->list->setCurrentItem(this->ui->list->item(this->ui->list->count()-1));
-        }
+            this->ui->list->setCurrentItem(item);
     }
+
+    if (this->ui->list->currentItem() != nullptr)
+        return;
+    if (this->current.isEmpty())
+    {
+        this->ui->list->setCurrentItem(none);
+        return;
+    }
+    //a file that is not in the folder (from the RTP, or missing): it stays
+    //selected, so that OK keeps the name instead of turning it into (None)
+    QListWidgetItem *item = new QListWidgetItem(this->current + "  (not in the folder)");
+    item->setData(Qt::UserRole, this->current);
+    item->setData(Qt::UserRole + 1, true);
+    item->setForeground(Qt::gray);
+    item->setToolTip("The file is not in " + QDir::toNativeSeparators(folder_name) + ", maybe it comes from the RTP.");
+    this->ui->list->insertItem(mode == EVENTPAGE ? 2 : 1, item);
+    this->ui->list->setCurrentItem(item);
 }
 
 void ImageDialog::update_image()
@@ -191,10 +216,7 @@ void ImageDialog::on_button_ok_clicked()
 
     if (this->ui->list->currentItem() != 0)
     {
-        if (this->ui->list->currentRow() == 0)
-            emit ok_clicked("");
-        else
-            emit ok_clicked(QFileInfo(this->ui->list->currentItem()->text()).completeBaseName());
+        emit ok_clicked(this->ui->list->currentItem()->data(Qt::UserRole).toString());
 
     if (this->visible_hue)
         emit ok_clicked_with_hue(this->ui->slider_hue->value());
@@ -213,13 +235,19 @@ void ImageDialog::on_button_copy_path_clicked()
         return; //"(None)" has no file
     if (this->mode == EVENTPAGE && this->ui->list->currentRow() == 1)
         return; //"(Tileset)" is not a file of this folder
+    if (this->ui->list->currentItem()->data(Qt::UserRole + 1).toBool())
+        return; //not in the folder
 
     QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(QDir(this->folder_name).absoluteFilePath(this->ui->list->currentItem()->text())));
 }
 
 void ImageDialog::on_list_currentRowChanged(int currentRow)
 {
-    this->current_img = QImage(this->folder_name + QDir::separator() + this->ui->list->item(currentRow)->text()).convertToFormat(QImage::Format_ARGB32);
+    QListWidgetItem *item = this->ui->list->item(currentRow);
+    if (item == nullptr || item->data(Qt::UserRole + 1).toBool())
+        this->current_img = QImage(); //nothing, or not in the folder
+    else
+        this->current_img = QImage(this->folder_name + QDir::separator() + item->text()).convertToFormat(QImage::Format_ARGB32);
     this->update_image();
 }
 

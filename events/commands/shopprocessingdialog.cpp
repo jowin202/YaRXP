@@ -9,6 +9,7 @@ ShopProcessingDialog::ShopProcessingDialog(RPGDB *db, QJsonArray shop_params, QW
     ui(new Ui::ShopProcessingDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
     this->shop_params = shop_params;
 

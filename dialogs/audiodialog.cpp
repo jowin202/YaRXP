@@ -14,6 +14,7 @@ AudioDialog::AudioDialog(RPGDB *db, QString name, int volume, int pitch, int mod
     ui(new Ui::AudioDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     player.setAudioOutput(&this->audio_out);
     connect(&player, &QMediaPlayer::errorOccurred, this, [=](QMediaPlayer::Error error, const QString &errorString){ qDebug() << error << errorString; });
 
@@ -59,18 +60,35 @@ AudioDialog::~AudioDialog()
 void AudioDialog::update_audio_list()
 {
     this->ui->list->clear();
-    this->ui->list->addItem("(None)");
+    //the stored name (without extension) is the item's data
+    QListWidgetItem *none = new QListWidgetItem("(None)");
+    none->setData(Qt::UserRole, QString());
+    this->ui->list->addItem(none);
+    if (this->name.isEmpty())
+        this->ui->list->setCurrentItem(none);
+
     QDir music_dir(this->directory);
-
-
     QStringList entries = music_dir.entryList(QDir::Filter::Files | QDir::Filter::NoDotAndDotDot, QDir::SortFlag::Name);
-    for (QString entry : entries)
+    for (const QString &entry : entries)
     {
-        this->ui->list->addItem(entry);
+        QListWidgetItem *item = new QListWidgetItem(entry);
+        item->setData(Qt::UserRole, QFileInfo(entry).completeBaseName());
+        this->ui->list->addItem(item);
         if (this->name == QFileInfo(entry).completeBaseName())
-        {
-            this->ui->list->setCurrentItem(this->ui->list->item(this->ui->list->count()-1));
-        }
+            this->ui->list->setCurrentItem(item);
+    }
+
+    //a file that is not in the folder (from the RTP, or missing): it stays
+    //selected, so that OK keeps the name instead of doing nothing
+    if (!this->name.isEmpty() && this->ui->list->currentItem() == nullptr)
+    {
+        QListWidgetItem *item = new QListWidgetItem(this->name + "  (not in the folder)");
+        item->setData(Qt::UserRole, this->name);
+        item->setData(Qt::UserRole + 1, true);
+        item->setForeground(Qt::gray);
+        item->setToolTip("The file is not in " + QDir::toNativeSeparators(this->directory) + ", maybe it comes from the RTP.");
+        this->ui->list->insertItem(1, item);
+        this->ui->list->setCurrentItem(item);
     }
 }
 
@@ -79,8 +97,8 @@ void AudioDialog::on_button_ok_clicked()
     if (this->ui->list->currentItem() == 0)
         return; // do nothing
 
-    //row 0 is "(None)", RMXP stores the file name without extension
-    QString file_name = (this->ui->list->currentRow() == 0) ? QString("") : QFileInfo(this->ui->list->currentItem()->text()).completeBaseName();
+    //RMXP stores the file name without extension, "(None)" is ""
+    QString file_name = this->ui->list->currentItem()->data(Qt::UserRole).toString();
     this->close();
     emit ok_clicked(file_name, this->ui->slider_volume->value(), this->ui->slider_pitch->value());
 }
@@ -92,7 +110,8 @@ void AudioDialog::on_button_cancel_clicked()
 
 void AudioDialog::on_button_play_clicked()
 {
-    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0)
+    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0
+            || this->ui->list->currentItem()->data(Qt::UserRole + 1).toBool())
         return; //nothing to play
 
     player.setSource(QUrl::fromLocalFile(FileOpener(this->directory,this->ui->list->currentItem()->text()).get_audio()));
@@ -106,8 +125,9 @@ void AudioDialog::on_button_stop_clicked()
 
 void AudioDialog::on_button_copy_path_clicked()
 {
-    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0)
-        return; //"(None)" has no file
+    if (this->ui->list->currentItem() == nullptr || this->ui->list->currentRow() == 0
+            || this->ui->list->currentItem()->data(Qt::UserRole + 1).toBool())
+        return; //"(None)" and a missing file have no path
 
     QGuiApplication::clipboard()->setText(QDir::toNativeSeparators(QDir(this->directory).absoluteFilePath(this->ui->list->currentItem()->text())));
 }

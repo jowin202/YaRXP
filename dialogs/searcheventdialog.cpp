@@ -50,6 +50,7 @@ SearchEventDialog::SearchEventDialog(RPGDB *db) :
     ui(new Ui::SearchEventDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->table_result->hideColumn(0);
     this->ui->table_result->hideColumn(1);
     this->ui->table_result->hideColumn(2);

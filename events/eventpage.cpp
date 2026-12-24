@@ -94,7 +94,7 @@ EventPage::EventPage(QJsonObject page, RPGMapController *mc, QWidget *parent) :
 
     this->move_route = page.value("@move_route").toObject();
 
-    this->evc = new RPGEventListController(this->mc, this->ui->eventList);
+    this->evc = new RPGEventListController(this->mc, this->ui->eventList, this);
     this->evc->fill_list(page.value("@list").toArray());
 }
 
@@ -110,7 +110,7 @@ EventPage::EventPage(RPGMapController *mc, QWidget *parent):
     this->ui->widget_switch2->setSwitchWidget(db);
     this->ui->widget_variable->setVariableWidget(db);
 
-    this->evc = new RPGEventListController(this->mc, this->ui->eventList);
+    this->evc = new RPGEventListController(this->mc, this->ui->eventList, this);
     QJsonArray empty_list;
     empty_list.append(Factory().create_empty_event_command());
     this->evc->fill_list(empty_list);
@@ -170,8 +170,7 @@ QJsonObject EventPage::getPage()
 
 void EventPage::on_button_add_command_clicked()
 {
-    EventCommandDialog *evcommdia = new EventCommandDialog(this->ui->eventList,db,mc,this->ui->eventList->currentRow());
-    evcommdia->show();
+    this->evc->insert_command();
 }
 
 static void setStatusLabel(QLabel* label, bool success, const QString& msg)
@@ -260,7 +259,7 @@ void EventPage::reloadFromYaml()
         return;
     }
 
-    this->evc->fill_list(newList);
+    this->evc->set_list(newList); //can be undone in the list
     setStatusLabel(ui->label_yaml_status, true, tr("Reloaded successfully"));
     // Auto-hide the success banner after 3 seconds
     if (yamlStatusTimer) yamlStatusTimer->start(3000);

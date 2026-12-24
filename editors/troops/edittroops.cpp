@@ -32,7 +32,13 @@ void EditTroops::setEC(RPGEditorController *ec)
         this->ec->fill_list(this->ui->list_enemies, RPGDB::ENEMIES, true, 3, false);
 
         QJsonArray page_array = ec->obj_get_jsonvalue(RPGDB::TROOPS, "@pages").toArray();
-        this->ui->tab_pages->clear();
+        //clear() only removes the tabs, the pages would stay
+        while (this->ui->tab_pages->count() > 0)
+        {
+            QWidget *page = this->ui->tab_pages->widget(0);
+            this->ui->tab_pages->removeTab(0);
+            page->deleteLater();
+        }
         for (int i = 0; i < page_array.count(); i++)
         {
             TroopEventPage *page = new TroopEventPage;

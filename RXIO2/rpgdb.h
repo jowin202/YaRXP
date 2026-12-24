@@ -148,6 +148,15 @@ public:
 
     void fill_list(QListWidget *list, int type, bool shownum, int chars);
     void fill_combo(QComboBox *box, int type, bool shownum, int chars);
+    //selects id in a box filled by fill_combo: index id-1, or id-1+leading when
+    //entries like "Entire Party" come first. An id past the end (an entry that
+    //was deleted or a database that was made smaller) gets numbered placeholder
+    //entries, so that it survives a dialog's OK instead of becoming 0
+    static void select_id(QComboBox *box, int id, int leading = 0);
+    //selects the entry whose data is id in a combo of the map's events; an event
+    //that is not there (deleted, or of another map while a common event is
+    //edited) gets an entry of its own, so that OK keeps it
+    static void select_event(QComboBox *box, int id);
     QString get_object_name(int type, int id);
     int get_object_count(int type) { return files[type]->array().count(); } //including the empty entry 0
     QJsonObject get_system() { return system_file.object(); }

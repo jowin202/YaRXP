@@ -6,6 +6,7 @@ ChangeTextOptionsDialog::ChangeTextOptionsDialog(QJsonArray parameters, QWidget 
     ui(new Ui::ChangeTextOptionsDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     if (parameters.at(0).toInt() == 0) this->ui->radio_pos_top->setChecked(true);
     else if (parameters.at(0).toInt() == 1) this->ui->radio_pos_middle->setChecked(true);

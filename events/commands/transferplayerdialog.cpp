@@ -11,6 +11,7 @@ TransferPlayerDialog::TransferPlayerDialog(RPGDB *db, QJsonArray parameters, QWi
     ui(new Ui::TransferPlayerDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->db = db;
     this->ui->widget_var_id->setVariableWidget(db);

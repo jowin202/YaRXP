@@ -8,6 +8,7 @@ DealDamageDialog::DealDamageDialog(RPGDB *db, QJsonArray parameters, QWidget *pa
     ui(new Ui::DealDamageDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->ui->variable_widget->setVariableWidget(db);
 

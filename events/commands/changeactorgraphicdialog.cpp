@@ -9,9 +9,10 @@ ChangeActorGraphicDialog::ChangeActorGraphicDialog(RPGDB *db, QJsonArray paramet
     ui(new Ui::ChangeActorGraphicDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
     db->fill_combo(this->ui->combo_actor, RPGDB::ACTORS, true, 3);
-    this->ui->combo_actor->setCurrentIndex(parameter.at(0).toInt()-1);
+    RPGDB::select_id(this->ui->combo_actor, parameter.at(0).toInt());
     this->ui->line_character->setText(parameter.at(1).toString());
     this->ui->line_battler->setText(parameter.at(3).toString());
 

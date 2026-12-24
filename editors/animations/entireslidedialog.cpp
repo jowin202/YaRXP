@@ -6,6 +6,7 @@ EntireSlideDialog::EntireSlideDialog(int max_frames, QWidget *parent) :
     ui(new Ui::EntireSlideDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->spin_from->setMaximum(max_frames);
     this->ui->spin_to->setMaximum(max_frames);
     this->ui->spin_to->setValue(max_frames);

@@ -13,6 +13,7 @@ EventDialog::EventDialog(RPGMapController *mc, QJsonObject event, QWidget *paren
     ui(new Ui::EventDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->event = event;
     this->mc = mc;

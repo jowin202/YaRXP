@@ -9,6 +9,7 @@ ComboComboDialog::ComboComboDialog(RPGDB *db, RPGMapController *mc, int code, QJ
     ui(new Ui::ComboComboDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->code = code;
     if (code == 207)
@@ -19,9 +20,6 @@ ComboComboDialog::ComboComboDialog(RPGDB *db, RPGMapController *mc, int code, QJ
 
         this->ui->comboBox->addItem("Player", -1);
         this->ui->comboBox->addItem("This event", 0);
-
-        if (parameters.at(0).toInt() == 0)
-            this->ui->comboBox->setCurrentIndex(1);
 
         QJsonObject events = mc->current_map_object().value("@events").toObject();
 
@@ -35,15 +33,12 @@ ComboComboDialog::ComboComboDialog(RPGDB *db, RPGMapController *mc, int code, QJ
         keys = QStringList(m.values());
 
         for (QString key : keys)
-        {
             this->ui->comboBox->addItem(QString("%1: ").arg(key.toInt(), 3,10,QChar('0')) + events.value(key).toObject().value("@name").toString(), key.toInt());
-            if (parameters.at(0).toInt() == key.toInt())
-                this->ui->comboBox->setCurrentIndex(this->ui->comboBox->count()-1);
-        }
+        RPGDB::select_event(this->ui->comboBox, parameters.at(0).toInt());
 
 
         db->fill_combo(this->ui->comboBox_2, RPGDB::ANIMATIONS, true, 3);
-        this->ui->comboBox_2->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->comboBox_2, parameters.at(1).toInt());
 
     }
     else if (code == 321)
@@ -55,8 +50,8 @@ ComboComboDialog::ComboComboDialog(RPGDB *db, RPGMapController *mc, int code, QJ
         db->fill_combo(this->ui->comboBox, RPGDB::ACTORS, true, 3);
         db->fill_combo(this->ui->comboBox_2, RPGDB::CLASSES, true, 3);
 
-        this->ui->comboBox->setCurrentIndex(parameters.at(0).toInt()-1);
-        this->ui->comboBox_2->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->comboBox, parameters.at(0).toInt());
+        RPGDB::select_id(this->ui->comboBox_2, parameters.at(1).toInt());
     }
     else if (code == 336)
     {
@@ -69,7 +64,7 @@ ComboComboDialog::ComboComboDialog(RPGDB *db, RPGMapController *mc, int code, QJ
         db->fill_combo(this->ui->comboBox_2, RPGDB::ENEMIES, true, 3);
 
         this->ui->comboBox->setCurrentIndex(parameters.at(0).toInt());
-        this->ui->comboBox_2->setCurrentIndex(parameters.at(1).toInt()-1);
+        RPGDB::select_id(this->ui->comboBox_2, parameters.at(1).toInt());
 
     }
 }

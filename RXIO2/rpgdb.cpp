@@ -396,6 +396,33 @@ void RPGDB::fill_combo(QComboBox *box, int type, bool shownum, int chars)
                                files[type]->array().at(i).toObject().value("@name").toString(),QVariant(i));
 }
 
+void RPGDB::select_id(QComboBox *box, int id, int leading)
+{
+    int index = id - 1 + leading;
+    if (index >= box->count() && id <= 99999)
+    {
+        QStringList missing;
+        for (int i = box->count() - leading + 1; i <= id; i++)
+            missing << QString("%1: ").arg(i, 3, 10, QChar('0'));
+        int first = box->count() - leading + 1;
+        box->addItems(missing);
+        for (int i = first; i <= id; i++)
+            box->setItemData(i - 1 + leading, i);
+    }
+    box->setCurrentIndex(index < box->count() ? index : -1);
+}
+
+void RPGDB::select_event(QComboBox *box, int id)
+{
+    int index = box->findData(id);
+    if (index < 0)
+    {
+        box->addItem(QString("%1: (not on this map)").arg(id, 3, 10, QChar('0')), id);
+        index = box->count() - 1;
+    }
+    box->setCurrentIndex(index);
+}
+
 QString RPGDB::get_object_name(int type, int id)
 {
     return files[type]->array().at(id).toObject().value("@name").toString();

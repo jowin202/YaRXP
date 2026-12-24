@@ -33,6 +33,7 @@ private:
     Ui::EditScripts *ui;
     RPGEditorController *ec;
     Highlighter* highlighter;
+    bool loading = false; //showing a script is no edit
 };
 
 #endif // EDITSCRIPTS_H

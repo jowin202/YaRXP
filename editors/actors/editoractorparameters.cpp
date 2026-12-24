@@ -8,6 +8,7 @@ EditorActorParameters::EditorActorParameters(QWidget *parent) :
     ui(new Ui::EditorActorParameters)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 }
 
 EditorActorParameters::~EditorActorParameters()

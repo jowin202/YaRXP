@@ -13,6 +13,7 @@ SetEventLocationDialog::SetEventLocationDialog(RPGDB *db, RPGMapController *mc, 
     ui(new Ui::SetEventLocationDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->db = db;
     this->mc = mc;
     this->ui->widget_var_x->setVariableWidget(db);
@@ -33,9 +34,8 @@ SetEventLocationDialog::SetEventLocationDialog(RPGDB *db, RPGMapController *mc, 
     {
         this->ui->combo_event->addItem(QString("%1: ").arg(key.toInt(), 3,10,QChar('0')) + events.value(key).toObject().value("@name").toString(), key.toInt());
         this->ui->combo_exchange_event->addItem(QString("%1: ").arg(key.toInt(), 3,10,QChar('0')) + events.value(key).toObject().value("@name").toString(), key.toInt());
-        if (parameters.at(0).toInt() == key.toInt())
-            this->ui->combo_event->setCurrentIndex(this->ui->combo_event->count()-1);
     }
+    RPGDB::select_event(this->ui->combo_event, parameters.at(0).toInt());
 
     if (parameters.at(1).toInt() == 0)
     {
@@ -51,11 +51,7 @@ SetEventLocationDialog::SetEventLocationDialog(RPGDB *db, RPGMapController *mc, 
     else if (parameters.at(1).toInt() == 2)
     {
         this->ui->radio_change->setChecked(true);
-        for (int i = 0; i < this->ui->combo_exchange_event->count(); i++)
-        {
-            if (this->ui->combo_exchange_event->itemData(i).toInt() == parameters.at(2).toInt())
-                this->ui->combo_exchange_event->setCurrentIndex(i);
-        }
+        RPGDB::select_event(this->ui->combo_exchange_event, parameters.at(2).toInt());
     }
     this->ui->combo_direction->setCurrentIndex(parameters.at(4).toInt()/2);
 }

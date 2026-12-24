@@ -8,6 +8,7 @@ ControlSwitchesDialog::ControlSwitchesDialog(RPGDB *db, QJsonArray parameters, Q
     ui(new Ui::ControlSwitchesDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
 
     this->ui->widget_switch->setSwitchWidget(db);
 

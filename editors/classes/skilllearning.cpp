@@ -9,6 +9,7 @@ SkillLearning::SkillLearning(RPGEditorController *ec, int row, int level, int sk
     ui(new Ui::SkillLearning)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ec = ec;
 
     this->ec->fill_combo(this->ui->combo_skill, RPGDB::SKILLS, true, 3, false);

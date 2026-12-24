@@ -6,6 +6,7 @@ CellPropertiesDialog::CellPropertiesDialog(QJsonArray values, int number, int ma
     ui(new Ui::CellPropertiesDialog)
 {
     ui->setupUi(this);
+    this->setAttribute(Qt::WA_DeleteOnClose); //shown with show(), nothing else deletes it
     this->ui->spin_pattern->setValue(values.at(0*max+number).toInt()+1);
     this->ui->spin_x->setValue(values.at(1*max+number).toInt());
     this->ui->spin_y->setValue(values.at(2*max+number).toInt());
