@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>680</width>
-    <height>560</height>
+    <height>680</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -24,12 +24,12 @@
      </property>
      <item>
       <widget class="QLabel" name="label_icon">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
-        </property>
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
        <property name="text">
         <string/>
        </property>
@@ -78,6 +78,50 @@
     </layout>
    </item>
    <item>
+    <widget class="QLabel" name="label_tilesets">
+     <property name="font">
+      <font>
+       <bold>true</bold>
+      </font>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTreeWidget" name="tilesets">
+     <property name="rootIsDecorated">
+      <bool>false</bool>
+     </property>
+     <property name="uniformRowHeights">
+      <bool>true</bool>
+     </property>
+     <property name="selectionMode">
+      <enum>QAbstractItemView::NoSelection</enum>
+     </property>
+     <attribute name="headerStretchLastSection">
+      <bool>false</bool>
+     </attribute>
+     <column>
+      <property name="text">
+       <string>Tileset</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Maps</string>
+      </property>
+     </column>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="label_maps">
+     <property name="font">
+      <font>
+       <bold>true</bold>
+      </font>
+     </property>
+    </widget>
+   </item>
+   <item>
     <widget class="QTreeWidget" name="tree">
      <property name="uniformRowHeights">
       <bool>true</bool>
@@ -91,6 +135,11 @@
      <column>
       <property name="text">
        <string>Map</string>
+      </property>
+     </column>
+     <column>
+      <property name="text">
+       <string>Tileset</string>
       </property>
      </column>
      <column>

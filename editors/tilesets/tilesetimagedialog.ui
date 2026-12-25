@@ -660,9 +660,16 @@ Transparent tiles of the copied image are skipped.</string>
            </widget>
           </item>
           <item>
+           <widget class="QCheckBox" name="check_ids">
+            <property name="text">
+             <string>Tile IDs</string>
+            </property>
+           </widget>
+          </item>
+          <item>
            <widget class="QCheckBox" name="check_unused">
             <property name="text">
-             <string>Mark unused tiles</string>
+             <string>Mark unused</string>
             </property>
            </widget>
           </item>

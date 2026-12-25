@@ -55,6 +55,7 @@ struct TilesetMapUse
 {
     int map_id;
     QString map_name;
+    int tileset_id;
     QVector<int> cells; //position -> number of cells
     QList<TilesetEventUse> events;
 

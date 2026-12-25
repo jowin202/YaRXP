@@ -35,6 +35,7 @@ void EditTilesets::setEC(RPGEditorController *ec)
     this->ec->connect_string_to_text_field(RPGDB::TILESETS, "@name", this->ui->line_name);
     this->ec->connect_string_to_text_field(RPGDB::TILESETS, "@tileset_name", this->ui->line_tileset_name);
     this->ui->tileset_widget->setEC(ec);
+    connect(this->ui->tileset_widget, &TilesetEditWidget::hovered, this, &EditTilesets::show_tile_id);
     this->ui->tileset_widget->set_mode(Tile::PASSAGES); //do this otherwise segmentation fault
 
     connect(this->ec, SIGNAL(current_tileset_changed()), this, SLOT(fill_autotile_names()));
@@ -236,3 +237,15 @@ void EditTilesets::on_button_terrain_flag_clicked()
     this->ui->tileset_widget->set_mode(Tile::TERRAIN);
 }
 
+void EditTilesets::on_button_tile_id_clicked()
+{
+    this->ui->tileset_widget->set_mode(Tile::TILE_ID);
+}
+
+void EditTilesets::show_tile_id(int id)
+{
+    if (id < 0) this->ui->label_tile_id->setText(tr("Tile ID: -"));
+    else if (id < 48) this->ui->label_tile_id->setText(tr("Tile ID: 0 (empty)"));
+    else if (id < 384) this->ui->label_tile_id->setText(tr("Tile ID: %1 (autotile %2)").arg(id).arg(id / 48));
+    else this->ui->label_tile_id->setText(tr("Tile ID: %1 (column %2, row %3)").arg(id).arg((id - 384) % 8).arg((id - 384) / 8));
+}

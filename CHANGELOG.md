@@ -9,9 +9,10 @@
 - **Replace** graphics from the clipboard or an image file, and copy or export tiles for other programs.
 - **Draw** single pixels with a pencil and an eraser, and pick colors from the image.
 - See which maps and events use the selected tiles, mark unused tiles or select all of them.
+- Show the tile ids on the tiles. The tileset editor itself has a *Tile ID* view too, and shows the id of the tile under the mouse.
 - Undo and redo, up to 200 steps.
 
-The image is only overwritten after a confirmation. It lists the affected maps, the cells that become empty and the events that lose their graphic.
+The image is only overwritten after a confirmation. It lists all tilesets with this image and all affected maps, the cells that become empty and the events that lose their graphic.
 
 Passage, priority, bush, counter and terrain flags move with their tiles. This includes all other tilesets that use the same image. Cells and event graphics with a deleted tile become empty.
 

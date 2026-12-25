@@ -37,6 +37,24 @@ TilesetSaveDialog::TilesetSaveDialog(const Info &info, const TilesetMapping &map
     if (parts.isEmpty()) parts << tr("new tiles added");
     this->ui->label_changes->setText(parts.join(", ") + ".");
 
+    //all tilesets with this image: they get the new tiles and flags, also the ones without maps
+    for (const QPair<int, QString> &tileset : info.tilesets)
+    {
+        int maps = 0;
+        for (const TilesetMapUse &use : uses)
+            if (use.tileset_id == tileset.first) maps++;
+        QTreeWidgetItem *item = new QTreeWidgetItem(this->ui->tilesets);
+        item->setText(0, QString("%1: %2").arg(tileset.first, 3, 10, QChar('0')).arg(tileset.second));
+        item->setText(1, QString::number(maps));
+        item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
+    }
+    this->ui->label_tilesets->setText(tr("Tilesets with this image (%1):").arg(info.tilesets.count()));
+    this->ui->tilesets->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    this->ui->tilesets->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    //as high as its rows, a long list scrolls
+    this->ui->tilesets->setFixedHeight(this->ui->tilesets->header()->sizeHint().height() + 2 * this->ui->tilesets->frameWidth()
+            + qBound(1, int(info.tilesets.count()), 5) * this->ui->tilesets->sizeHintForRow(0) + 2);
+
     //maps and events, the ones that lose something first
     int lost_cells = 0, lost_events = 0, lost_maps = 0, affected = 0;
     QList<QTreeWidgetItem*> losing, others;
@@ -86,11 +104,13 @@ TilesetSaveDialog::TilesetSaveDialog(const Info &info, const TilesetMapping &map
 
         affected++;
         map->setText(0, QString("%1: %2").arg(use.map_id, 3, 10, QChar('0')).arg(use.map_name));
+        map->setText(1, QString("%1").arg(use.tileset_id, 3, 10, QChar('0')));
+        map->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
         const int numbers[3] = {empty, renumbered, drawn};
         for (int i = 0; i < 3; i++)
         {
-            map->setText(i + 1, numbers[i] > 0 ? QString::number(numbers[i]) : QString());
-            map->setTextAlignment(i + 1, Qt::AlignRight | Qt::AlignVCenter);
+            map->setText(i + 2, numbers[i] > 0 ? QString::number(numbers[i]) : QString());
+            map->setTextAlignment(i + 2, Qt::AlignRight | Qt::AlignVCenter);
         }
         if (empty > 0 || events_here > 0)
         {
@@ -110,7 +130,7 @@ TilesetSaveDialog::TilesetSaveDialog(const Info &info, const TilesetMapping &map
         if (i < losing.count()) map->setExpanded(true);
     }
     this->ui->tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    for (int i = 1; i < 4; i++)
+    for (int i = 1; i < 5; i++)
         this->ui->tree->header()->setSectionResizeMode(i, QHeaderView::ResizeToContents);
 
     QString effect;
@@ -130,11 +150,11 @@ TilesetSaveDialog::TilesetSaveDialog(const Info &info, const TilesetMapping &map
         effect += " " + tr("Moved tiles look the same on all maps and events.");
     effect += " " + tr("Passage, priority, bush, counter and terrain flags move with their tiles.");
     this->ui->label_effect->setText(effect);
+    this->ui->label_maps->setText(tr("Affected maps and events (%1):").arg(number(affected, tr("map"), tr("maps"))));
+    this->ui->label_maps->setVisible(affected > 0);
     this->ui->tree->setVisible(affected > 0);
 
     QStringList notes;
-    if (!info.other_tilesets.isEmpty())
-        notes << tr("These tilesets use the same image and are updated too: %1.").arg(info.other_tilesets.join(", "));
     notes << (info.project_modified
               ? tr("The project is saved together with the image, <b>including all your other unsaved changes</b>.")
               : tr("The project is saved together with the image."));

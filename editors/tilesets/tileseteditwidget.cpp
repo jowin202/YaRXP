@@ -22,6 +22,8 @@ TilesetEditWidget::TilesetEditWidget(QWidget *parent) : QGraphicsView(parent)
     this->setMinimumWidth(290);
     this->setMaximumWidth(290);
 
+    this->viewport()->setMouseTracking(true); //shows the id under the mouse
+
     this->tiles_num = 0;
     this->opt.mode = Tile::PASSAGES;
 }
@@ -44,6 +46,20 @@ void TilesetEditWidget::showEvent(QShowEvent *event)
     this->pending_focus_y = -1;
     //after the layout of the window is done
     QTimer::singleShot(0, this, [=](){ this->centerOn(128, y); });
+}
+
+void TilesetEditWidget::mouseMoveEvent(QMouseEvent *event)
+{
+    QGraphicsView::mouseMoveEvent(event);
+    const QPointF pos = this->mapToScene(event->position().toPoint());
+    const bool inside = pos.x() >= 0 && pos.x() < 256 && pos.y() >= 0 && pos.y() < this->sceneRect().height();
+    emit hovered(inside ? Tile::id_of(int(pos.y()) / 32 * 8 + int(pos.x()) / 32) : -1);
+}
+
+void TilesetEditWidget::leaveEvent(QEvent *event)
+{
+    QGraphicsView::leaveEvent(event);
+    emit hovered(-1);
 }
 
 void TilesetEditWidget::set_mode(int mode)

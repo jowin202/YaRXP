@@ -79,6 +79,7 @@ TilesetMapUse TilesetMapUse::of_map(int map_id, const QString &map_name, const Q
     TilesetMapUse use;
     use.map_id = map_id;
     use.map_name = map_name;
+    use.tileset_id = map.value("@tileset_id").toInt();
     use.cells.fill(0, tile_count);
 
     const QJsonArray values = map.value("@data").toObject().value("values").toArray();

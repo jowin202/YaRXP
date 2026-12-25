@@ -258,6 +258,13 @@
         </widget>
        </item>
        <item>
+        <widget class="QLabel" name="label_tile_id">
+         <property name="text">
+          <string>Tile ID: -</string>
+         </property>
+        </widget>
+       </item>
+       <item>
         <widget class="QPushButton" name="button_edit_image">
          <property name="toolTip">
           <string>Delete, move, insert and draw tiles. Maps and events are adjusted.</string>
@@ -350,6 +357,19 @@
         </widget>
        </item>
        <item>
+        <widget class="QToolButton" name="button_tile_id">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="text">
+          <string>Tile ID</string>
+         </property>
+        </widget>
+       </item>
+       <item>
         <spacer name="verticalSpacer">
          <property name="orientation">
           <enum>Qt::Vertical</enum>
@@ -420,6 +440,7 @@
   <tabstop>button_bush_flag</tabstop>
   <tabstop>button_counter_flag</tabstop>
   <tabstop>button_terrain_flag</tabstop>
+  <tabstop>button_tile_id</tabstop>
  </tabstops>
  <resources/>
  <connections/>

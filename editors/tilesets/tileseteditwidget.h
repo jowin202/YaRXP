@@ -31,10 +31,15 @@ public:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
 
 
 public slots:
     void update_tileset();
+
+signals:
+    void hovered(int tile_id); //-1: no tile
 
 
 

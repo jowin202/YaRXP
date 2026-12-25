@@ -51,6 +51,8 @@ private slots:
     void on_button_bush_flag_clicked();
     void on_button_counter_flag_clicked();
     void on_button_terrain_flag_clicked();
+    void on_button_tile_id_clicked();
+    void show_tile_id(int id);
 
 private:
     Ui::EditTilesets *ui;

@@ -57,6 +57,7 @@ TilesetImageDialog::TilesetImageDialog(RPGDB *db, QWidget *parent) :
         this->ui->button_pencil->click();
     });
     connect(this->ui->check_grid, &QCheckBox::toggled, view, &TilesetImageView::set_grid);
+    connect(this->ui->check_ids, &QCheckBox::toggled, view, &TilesetImageView::set_ids);
     connect(this->ui->check_unused, &QCheckBox::toggled, view, &TilesetImageView::set_mark_unused);
     connect(this->ui->spin_size, &QSpinBox::valueChanged, view, &TilesetImageView::set_pen_size);
     connect(this->ui->slider_zoom, &QSlider::valueChanged, this, [=](int zoom) {
@@ -91,6 +92,7 @@ TilesetImageDialog::TilesetImageDialog(RPGDB *db, QWidget *parent) :
 
     QSettings settings;
     this->ui->slider_zoom->setValue(settings.value("tilesetimage/zoom", 2).toInt());
+    this->ui->check_ids->setChecked(settings.value("tilesetimage/ids", false).toBool());
     this->restoreGeometry(settings.value("tilesetimage/geometry").toByteArray());
 }
 
@@ -461,9 +463,8 @@ void TilesetImageDialog::on_button_save_clicked()
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
     info.project_modified = this->db->is_modified();
     QGuiApplication::restoreOverrideCursor();
-    if (this->tilesets.count() > 1)
-        for (int id : this->tilesets)
-            info.other_tilesets << QString("%1: %2").arg(id, 3, 10, QChar('0')).arg(this->db->get_object_name(RPGDB::TILESETS, id));
+    for (int id : this->tilesets)
+        info.tilesets.append({id, this->db->get_object_name(RPGDB::TILESETS, id)});
 
     TilesetSaveDialog question(info, mapping, this->uses, this);
     if (question.exec() != QDialog::Accepted) return;
@@ -509,5 +510,6 @@ void TilesetImageDialog::closeEvent(QCloseEvent *event)
     QSettings settings;
     settings.setValue("tilesetimage/geometry", this->saveGeometry());
     settings.setValue("tilesetimage/zoom", this->ui->slider_zoom->value());
+    settings.setValue("tilesetimage/ids", this->ui->check_ids->isChecked());
     event->accept();
 }

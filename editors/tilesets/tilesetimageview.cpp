@@ -3,6 +3,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 
+#include "tile.h"
 #include "tilesetimagedocument.h"
 
 static const int TILE = TilesetImageDocument::SIZE;
@@ -23,8 +24,9 @@ void TilesetImageView::set_document(TilesetImageDocument *document)
 
 void TilesetImageView::document_changed()
 {
-    this->resize(this->sizeHint());
+    //the minimum first: with the old one the view could not get smaller (zooming out, deleted rows)
     this->setMinimumSize(this->sizeHint());
+    this->resize(this->sizeHint());
     //rows may be gone
     QSet<int> valid;
     for (int i : this->selection)
@@ -140,6 +142,10 @@ void TilesetImageView::paintEvent(QPaintEvent *event)
         for (int y = first; y <= last + 1; y++)
             painter.drawLine(HEADER, y * size, HEADER + COLUMNS * size, y * size);
     }
+
+    if (this->ids)
+        for (int i = first * COLUMNS; i < (last + 1) * COLUMNS; i++)
+            Tile::draw_id(&painter, this->tile_rect(i), TilesetMapping::FIRST + i);
 
     //selection: tinted, with a frame around the whole area
     auto draw_area = [&](const QSet<int> &area, const QPoint &shift, const QColor &frame) {

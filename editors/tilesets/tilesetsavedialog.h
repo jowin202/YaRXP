@@ -21,7 +21,7 @@ public:
     {
         QString file_name;
         int old_rows, new_rows;
-        QStringList other_tilesets; //names of the other tilesets with this image
+        QList<QPair<int, QString>> tilesets; //id and name of all tilesets with this image
         QString backup_dir;         //shown, relative to the project
         bool project_modified;      //there are other changes that get saved too
     };

@@ -149,13 +149,34 @@ void Tile::paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWid
         painter->setOpacity(1);
         painter->drawText(QRect(0,0,32,32), Qt::AlignHCenter | Qt::AlignVCenter, QString::number(terrain));
     }
+    else if (opt->mode == TILE_ID)
+    {
+        painter->setOpacity(1);
+        draw_id(painter, QRect(0,0,32,32), id_of(tile_num));
+    }
 
 }
 
 
+void Tile::draw_id(QPainter *painter, const QRect &rect, int id)
+{
+    painter->save();
+    QFont font = painter->font();
+    font.setBold(true);
+    font.setPixelSize(qBound(10, rect.width() / 5, 20));
+    painter->setFont(font);
+    const QString text = QString::number(id);
+    QRect box(0, 0, painter->fontMetrics().horizontalAdvance(text) + 4, painter->fontMetrics().height());
+    box.moveCenter(rect.center());
+    painter->fillRect(box, QColor(0, 0, 0, 160));
+    painter->setPen(Qt::white);
+    painter->drawText(box, Qt::AlignCenter, text);
+    painter->restore();
+}
+
 void Tile::mousePressEvent(QGraphicsSceneMouseEvent *event)
 {
-    if (event->button() == Qt::RightButton) return;
+    if (event->button() == Qt::RightButton || opt->mode == TILE_ID) return;
 
     if (opt->mode == PASSAGES)
     {

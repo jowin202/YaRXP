@@ -27,6 +27,7 @@ public:
     void set_color(const QColor &color) { this->color = color; }
     void set_pen_size(int size) { this->pen_size = size; this->update(); }
     void set_grid(bool visible) { this->grid = visible; this->update(); }
+    void set_ids(bool visible) { this->ids = visible; this->update(); } //the tile ids after saving
     //positions of the original image that no map or event uses, and whether they are marked
     void set_unused(const QVector<bool> &unused) { this->unused = unused; this->update(); }
     void set_mark_unused(bool mark) { this->mark_unused = mark; this->update(); }
@@ -68,6 +69,7 @@ private:
     QColor color = Qt::black;
     int pen_size = 1;
     bool grid = true;
+    bool ids = false;
     bool mark_unused = false;
     QVector<bool> unused;
 
