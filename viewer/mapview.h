@@ -55,7 +55,7 @@ public:
 
     enum modes { PEN, SELECT, EVENT, FLOOD };
 
-    void setDB(RPGDB *db) { this->db = db; this->mc.setDB(db); }
+    void setDB(RPGDB *db);
 
     void set_mode(int mode);
     void set_map(int id);
@@ -112,12 +112,16 @@ public:
 
 
 
+    QList<int> get_brush() const { return this->brush; } //width, height, tile ids
     RPGMapController *get_mc() { return &this->mc; } //for editor dialog event handling in troops and common events
 
     //json export/import of a whole map (see JsonDialog); works for any map of the project,
     //not only the one which is currently open (changes can be undone when the map is opened)
     QJsonObject export_map_json(int map_id);
     QString import_map_json(int map_id, QJsonObject imported); //returns an error message, empty on success
+
+    //the image of a tileset was edited: new images, new tile ids in the undo steps, the brush and the clipboard
+    void tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping);
 
     //forget the current map (e.g. when it gets deleted or another project is opened)
     void close_map(bool clear_undo);

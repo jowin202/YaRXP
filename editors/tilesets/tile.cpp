@@ -1,7 +1,7 @@
 #include "tile.h"
 #include "tileseteditwidget.h"
 
-Tile::Tile(tile_options *opt, int tile_num, int passage, int priority, int terrain)
+Tile::Tile(tileset_tile_options *opt, int tile_num, int passage, int priority, int terrain)
 {
     this->opt = opt;
     this->tile_num = tile_num;

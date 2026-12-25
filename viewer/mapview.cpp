@@ -79,6 +79,57 @@ MapView::MapView(QWidget *parent) : QGraphicsView(parent)
 
 }
 
+void MapView::setDB(RPGDB *db)
+{
+    this->db = db;
+    this->mc.setDB(db);
+    connect(db, &RPGDB::tileset_edit_started, this, &MapView::commit_selection);
+    connect(db, &RPGDB::tileset_image_changed, this, &MapView::tileset_image_changed);
+}
+
+void MapView::tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping)
+{
+    bool is_current = mc.current_map_is_valid()
+            && tilesets.contains(mc.get_jsonvalue("@tileset_id").toInt());
+
+    if (!mapping.is_identity())
+    {
+        //an undo step can have another tileset than the map has now
+        this->undo.transform([&](const QJsonObject &map) {
+            return tilesets.contains(map.value("@tileset_id").toInt()) ? mapping.map(map) : map; });
+
+        if (is_current)
+            for (int i = 2; i < this->brush.length(); i++)
+                this->brush[i] = mapping.id(this->brush.at(i));
+
+        //copied tiles do not know their tileset: drop them instead of pasting wrong tiles
+        QSettings settings;
+        const QJsonArray tiles = QJsonDocument::fromJson(settings.value("copied_map_part").toByteArray()).array();
+        for (int i = 2; i < tiles.count(); i++)
+            if (mapping.id(tiles.at(i).toInt()) != tiles.at(i).toInt())
+            {
+                settings.remove("copied_map_part");
+                break;
+            }
+        const QJsonArray pages = QJsonDocument::fromJson(settings.value("copied_event").toByteArray()).object().value("@pages").toArray();
+        for (const QJsonValue &page : pages)
+        {
+            int id = page.toObject().value("@graphic").toObject().value("@tile_id").toInt();
+            if (mapping.id(id) != id)
+            {
+                settings.remove("copied_event");
+                break;
+            }
+        }
+    }
+
+    if (is_current)
+    {
+        mc.setMap(mc.get_current_map_id()); //loads the images
+        this->scene()->update();
+    }
+}
+
 void MapView::set_mode(int mode)
 {
     if (mode != SELECT)

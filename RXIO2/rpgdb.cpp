@@ -1,6 +1,8 @@
 #include "rpgdb.h"
 
 #include <QCryptographicHash>
+#include <QFileInfo>
+#include <QSaveFile>
 #include "parser.h"
 #include "writer.h"
 #include "rpgeditorcontroller.h"
@@ -248,6 +250,136 @@ int RPGDB::add_tileset(QJsonObject tileset)
     array.append(tileset);
     this->tileset_file.setArray(array);
     return array.count()-1; //returns new tileset id
+}
+
+QList<int> RPGDB::get_tilesets_with_image(const QString &image_path)
+{
+    QList<int> result;
+    const QJsonArray tilesets = this->tileset_file.array();
+    for (int i = 1; i < tilesets.count(); i++)
+    {
+        QString name = tilesets.at(i).toObject().value("@tileset_name").toString();
+        if (!name.isEmpty() && FileOpener(this->tileset_dir, name).get_image_path() == image_path)
+            result.append(i);
+    }
+    return result;
+}
+
+QList<int> RPGDB::get_maps_with_tileset(const QList<int> &tilesets) const
+{
+    QList<int> result;
+    for (auto it = this->map_files.constBegin(); it != this->map_files.constEnd(); ++it)
+        if (tilesets.contains(it.value()->object().value("@tileset_id").toInt()))
+            result.append(it.key());
+    return result;
+}
+
+QList<TilesetMapUse> RPGDB::get_tileset_uses(const QList<int> &tilesets, int tile_count)
+{
+    QList<TilesetMapUse> result;
+    const QJsonObject infos = this->mapinfo_file.object();
+    const QList<int> maps = this->get_maps_with_tileset(tilesets);
+    for (int id : maps)
+        result.append(TilesetMapUse::of_map(id, infos.value(QString::number(id)).toObject().value("@name").toString(),
+                                            this->map_files.value(id)->object(), tile_count));
+    return result;
+}
+
+QStringList RPGDB::data_files() const
+{
+    QStringList files;
+    for (const char *name : {"Actors", "Animations", "Armors", "Classes", "CommonEvents", "Enemies", "Items", "Skills",
+                             "States", "System", "Tilesets", "Troops", "Weapons", "Scripts", "MapInfos"})
+        files.append(data_file_path(this->data_dir, QString(name) + ".rxdata"));
+    for (auto it = this->map_files.constBegin(); it != this->map_files.constEnd(); ++it)
+        files.append(data_file_path(this->data_dir, map_file_name(it.key())));
+    return files;
+}
+
+void RPGDB::apply_tileset_image(const QString &image_path, const QImage &image, const TilesetMapping &mapping,
+                                const QList<int> &tilesets, const QString &backup_dir)
+{
+    const QList<int> maps = this->get_maps_with_tileset(tilesets);
+
+    auto read = [](const QString &path) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            throw RXException("Could not read " + path + ": " + file.errorString());
+        return file.readAll();
+    };
+    auto write = [](const QString &path, const QByteArray &content) {
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size() || !file.commit())
+            throw RXException("Could not write " + path + ": " + file.errorString());
+    };
+
+    //the files as they are now: for the backup, and to go back if something fails on the way
+    QMap<QString, QByteArray> old_files;
+    const QStringList files = this->data_files();
+    for (const QString &path : files)
+        if (QFileInfo::exists(path)) //not for a map that was never saved
+            old_files.insert(path, read(path));
+
+    if (!backup_dir.isEmpty())
+    {
+        if (!QDir().mkpath(backup_dir))
+            throw RXException("Could not create the backup folder " + backup_dir);
+        QStringList backup = { data_file_path(this->data_dir, "Tilesets.rxdata") };
+        for (int id : maps)
+            backup.append(data_file_path(this->data_dir, map_file_name(id)));
+        for (const QString &path : backup)
+            if (old_files.contains(path))
+                write(backup_dir + "/" + QFileInfo(path).fileName(), old_files.value(path));
+        write(backup_dir + "/" + QFileInfo(image_path).fileName(), read(image_path));
+    }
+
+    //written to a temporary file, replaces the image at the very end
+    QSaveFile image_file(image_path);
+    if (!image_file.open(QIODevice::WriteOnly) || !image.save(&image_file, "PNG"))
+        throw RXException("Could not write " + image_path + ": " + image_file.errorString());
+
+    const QJsonDocument old_tilesets = this->tileset_file;
+    QMap<int, QJsonDocument> old_maps;
+    for (int id : maps)
+        old_maps.insert(id, *this->map_files.value(id));
+
+    try
+    {
+        for (int id : tilesets)
+            this->set_tileset(id, mapping.tileset(this->get_tileset_by_id(id)));
+        if (!mapping.is_identity())
+            for (int id : maps)
+                this->map_files.value(id)->setObject(mapping.map(this->map_files.value(id)->object()));
+
+        QByteArray old_hash = this->saved_hash;
+        this->save_project();
+        if (!image_file.commit())
+        {
+            this->saved_hash = old_hash;
+            throw RXException("Could not write " + image_path + ": " + image_file.errorString());
+        }
+    }
+    catch (const RXException &e)
+    {
+        this->tileset_file = old_tilesets;
+        for (int id : maps)
+            *this->map_files.value(id) = old_maps.value(id);
+
+        QStringList failed;
+        for (const QString &path : files)
+        {
+            try
+            {
+                if (!old_files.contains(path)) QFile::remove(path); //was created by this attempt
+                else if (read(path) != old_files.value(path)) write(path, old_files.value(path));
+            }
+            catch (const RXException &) { failed.append(QFileInfo(path).fileName()); }
+        }
+        if (failed.isEmpty()) throw;
+        throw RXException(e.message() + "\n\nThese files could not be restored: " + failed.join(", "));
+    }
+
+    emit tileset_image_changed(tilesets, mapping);
 }
 
 QJsonArray RPGDB::get_switch_names()

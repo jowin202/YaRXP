@@ -3,7 +3,10 @@
 
 #include "dialogs/imagedialog.h"
 
+#include <QMessageBox>
+
 #include "tile.h"
+#include "tilesetimagedialog.h"
 #include "RXIO2/rpgdb.h"
 #include "RXIO2/rpgeditorcontroller.h"
 
@@ -55,6 +58,31 @@ void EditTilesets::on_button_choose_tileset_clicked()
     connect(dialog, SIGNAL(ok_clicked(QString)), this->ui->line_tileset_name, SLOT(setText(QString)));
     connect(dialog, SIGNAL(ok_clicked(QString)), this->ui->tileset_widget, SLOT(update_tileset()));
 
+}
+
+void EditTilesets::on_button_edit_image_clicked()
+{
+    //the image, maps and flags are changed in the project, so the project has to know these tilesets
+    if (ec->tilesets_modified())
+    {
+        if (QMessageBox::question(this, tr("Edit Tileset Image"),
+                                  tr("The tilesets have changes that are not applied yet. They have to be applied before the image can be edited. Apply them now?"),
+                                  QMessageBox::Apply | QMessageBox::Cancel, QMessageBox::Apply) != QMessageBox::Apply)
+            return;
+        ec->apply_tilesets();
+    }
+
+    TilesetImageDialog *dialog = new TilesetImageDialog(ec->get_db(), this);
+    dialog->setWindowModality(Qt::ApplicationModal);
+    QString error = dialog->load(ec->obj_get_jsonvalue(RPGDB::TILESETS, "@tileset_name").toString());
+    if (!error.isEmpty())
+    {
+        delete dialog;
+        QMessageBox::warning(this, tr("Edit Tileset Image"), error);
+        return;
+    }
+    connect(dialog, &TilesetImageDialog::image_saved, this, [=]() { ec->reload_tilesets(); });
+    dialog->show();
 }
 
 void EditTilesets::fill_autotile_names()

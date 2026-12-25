@@ -43,7 +43,7 @@ private:
     int tiles_num;
     QGraphicsPixmapItem *autotiles_items[8];
 
-    tile_options opt;
+    tileset_tile_options opt;
     int pending_focus_y = -1;
 };
 

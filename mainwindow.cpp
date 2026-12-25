@@ -46,6 +46,15 @@ MainWindow::MainWindow(QWidget *parent)
     this->ui->tilesetView->setDB(&this->db);
     connect(this->ui->tilesetView, SIGNAL(selection_changed(QList<int>)), this->ui->mapView, SLOT(set_brush(QList<int>)));
 
+    //the tileset image editor writes the maps itself, nothing may be pending or import old tile ids later
+    connect(&this->db, &RPGDB::tileset_edit_started, this, [=]() { if (this->json_dialog) this->json_dialog->close(); });
+    connect(&this->db, &RPGDB::tileset_image_changed, this, [=](const QList<int> &tilesets) {
+        if (!tilesets.contains(this->ui->tilesetView->current_id)) return;
+        this->ui->tilesetView->set_tileset(this->ui->tilesetView->current_id);
+        const QList<int> brush = this->ui->mapView->get_brush(); //has the new tile ids already
+        if (brush.length() > 2) this->ui->tilesetView->select_tile(brush.at(2));
+    });
+
     this->ui->splitter->setSizes(QList<int>({3, 3}));
 
     connect(this->ui->map_tree_widget, SIGNAL(on_map_selected(int)), this, SLOT(change_map(int)));

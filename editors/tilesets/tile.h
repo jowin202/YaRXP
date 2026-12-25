@@ -10,7 +10,7 @@ class TilesetEditWidget;
 
 
 
-struct tile_options
+struct tileset_tile_options
 {
     int mode;
     TilesetEditWidget *parent;
@@ -19,7 +19,7 @@ struct tile_options
 class Tile : public QGraphicsItem
 {
 public:
-    Tile(tile_options *opt, int tile_num, int passage, int priority, int terrain);
+    Tile(tileset_tile_options *opt, int tile_num, int passage, int priority, int terrain);
 
     QRectF boundingRect() const override;
 
@@ -30,7 +30,7 @@ public:
     enum { PASSAGES, PASSAGES4, PRIORITY, BUSH, COUNTER, TERRAIN };
 
 private:
-    tile_options *opt;
+    tileset_tile_options *opt;
     int tile_num;
     int passage;
     int priority;

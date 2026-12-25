@@ -246,14 +246,28 @@
       </layout>
      </item>
      <item>
-      <widget class="TilesetEditWidget" name="tileset_widget" native="true">
-       <property name="minimumSize">
-        <size>
-         <width>280</width>
-         <height>0</height>
-        </size>
-       </property>
-      </widget>
+      <layout class="QVBoxLayout" name="layout_tiles">
+       <item>
+        <widget class="TilesetEditWidget" name="tileset_widget" native="true">
+         <property name="minimumSize">
+          <size>
+           <width>280</width>
+           <height>0</height>
+          </size>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="button_edit_image">
+         <property name="toolTip">
+          <string>Delete, move, insert and draw tiles. Maps and events are adjusted.</string>
+         </property>
+         <property name="text">
+          <string>Edit Image...</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
      </item>
      <item>
       <layout class="QVBoxLayout" name="verticalLayout">
@@ -399,6 +413,7 @@
   <tabstop>button_fog</tabstop>
   <tabstop>line_battleback</tabstop>
   <tabstop>button_battleback</tabstop>
+  <tabstop>button_edit_image</tabstop>
   <tabstop>button_passage</tabstop>
   <tabstop>button_passage_4dir</tabstop>
   <tabstop>button_priority</tabstop>

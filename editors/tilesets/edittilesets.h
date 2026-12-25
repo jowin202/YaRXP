@@ -24,6 +24,7 @@ public:
 
 private slots:
     void on_button_choose_tileset_clicked();
+    void on_button_edit_image_clicked();
     void fill_autotile_names();
     void save_changed_autotile_names();
 

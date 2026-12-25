@@ -1,5 +1,24 @@
 # Changelog
 
+## Tileset image editor
+
+*Edit Image...* in the tileset editor changes the image of a tileset directly. The maps and events that use it are adjusted.
+
+- **Delete** tiles and leave blank ones, or delete them and close the gap. Delete, insert and append rows, and remove empty rows.
+- **Move** tiles by dragging them. They swap places with the tiles at the target, so nothing gets lost.
+- **Replace** graphics from the clipboard or an image file, and copy or export tiles for other programs.
+- **Draw** single pixels with a pencil and an eraser, and pick colors from the image.
+- See which maps and events use the selected tiles, mark unused tiles or select all of them.
+- Undo and redo, up to 200 steps.
+
+The image is only overwritten after a confirmation. It lists the affected maps, the cells that become empty and the events that lose their graphic.
+
+Passage, priority, bush, counter and terrain flags move with their tiles. This includes all other tilesets that use the same image. Cells and event graphics with a deleted tile become empty.
+
+The project is saved together with the image, because both only fit together. If something cannot be written, all files go back to their old state. The old image, tilesets and maps are kept in the folder *Tileset Backups* of the project (this can be switched off in the confirmation).
+
+Only PNG images in the project folder can be edited.
+
 ## X-mas Update 2026 (2026-12-24)
 
 This update makes event command lists work with whole commands and blocks. It also stops dialogs from silently changing commands when they are only opened and confirmed. It fixes memory leaks and a crash, and makes the map editor faster.

@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QStack>
 #include <QHash>
+#include <functional>
 
 class UndoDB : public QObject
 {
@@ -19,6 +20,13 @@ public:
         auto it = this->maps.find(map);
         if (it != this->maps.end() && it->size() > 1 && it->last() == obj)
             it->pop();
+    }
+    //changes all steps of all maps (tile ids after the tileset image was edited)
+    void transform(const std::function<QJsonObject(const QJsonObject&)> &change)
+    {
+        for (QStack<QJsonObject> &stack : this->maps)
+            for (QJsonObject &step : stack)
+                step = change(step);
     }
     void clear() { this->maps.clear(); }
     void clear(int map) { this->maps.remove(map); }

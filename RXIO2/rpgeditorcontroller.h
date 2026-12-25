@@ -100,6 +100,11 @@ public:
 
     RPGDB *get_db(){return db;}
 
+    //tilesets of this editor that are not in the project yet (Apply was not pressed)
+    bool tilesets_modified();
+    void apply_tilesets();  //only the tilesets, not the other tabs
+    void reload_tilesets(); //after the project was changed directly
+
 
 
 public slots:

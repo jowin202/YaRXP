@@ -8,6 +8,7 @@
 #include <QJsonArray>
 
 #include <QColor>
+#include <QImage>
 #include <QDir>
 #include <QMap>
 
@@ -16,6 +17,7 @@
 
 
 #include "factory.h"
+#include "tilesetmapping.h"
 
 class RPGEditorController;
 class RPGMapController;
@@ -46,6 +48,18 @@ public:
     QJsonObject get_tileset_by_id(int id);
     int add_tileset(QJsonObject tileset);
     void set_tileset(int id, QJsonObject tileset);
+    QJsonArray get_tilesets() { return this->tileset_file.array(); } //including the empty entry 0
+    void set_tilesets(QJsonArray tilesets) { this->tileset_file.setArray(tilesets); }
+
+    //editing the image of a tileset (TilesetImageDialog)
+    //the tilesets (ids) that use this image file, and what the maps with one of them use of it
+    QList<int> get_tilesets_with_image(const QString &image_path);
+    QList<TilesetMapUse> get_tileset_uses(const QList<int> &tilesets, int tile_count);
+    //overwrites the image, moves the flags of the tilesets and the tiles of their maps and
+    //events, and saves the project: image and data only fit together. Either everything is
+    //written or nothing (throws RXException). Copies of the old files go to backup_dir (if given)
+    void apply_tileset_image(const QString &image_path, const QImage &image, const TilesetMapping &mapping,
+                             const QList<int> &tilesets, const QString &backup_dir);
 
     //mapinfo changeable
     QJsonDocument *get_mapinfos() { return &this->mapinfo_file; }
@@ -184,6 +198,9 @@ private:
     QJsonDocument script_file;
     QJsonDocument *files[14] = {&actor_file, &class_file, &skill_file, &item_file, &weapon_file, &armor_file, &enemy_file, &troop_file, &state_file, &animation_file, &tileset_file, &common_event_file, &system_file, &script_file };
 
+    QStringList data_files() const; //all files that save_project writes
+    QList<int> get_maps_with_tileset(const QList<int> &tilesets) const;
+
     QJsonDocument mapinfo_file;
     QByteArray state_hash() const;
     QByteArray saved_hash; //state after load/save
@@ -194,6 +211,10 @@ private:
 
 
 signals:
+    //the image of a tileset is going to be edited: views write back what is not in the map data yet
+    void tileset_edit_started();
+    //the image was overwritten, all maps and tilesets have the new tile ids already
+    void tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping);
 
 };
 

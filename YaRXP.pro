@@ -63,6 +63,7 @@ SOURCES += \
     RXIO2/rpgmapcontroller.cpp \
     RXIO2/rpgmapinfocontroller.cpp \
     RXIO2/rxexception.cpp \
+    RXIO2/tilesetmapping.cpp \
     RXIO2/searchthread.cpp \
     RXIO2/writer.cpp \
     dialogs/audiodialog.cpp \
@@ -116,6 +117,10 @@ SOURCES += \
     editors/tilesets/edittilesets.cpp \
     editors/tilesets/tile.cpp \
     editors/tilesets/tileseteditwidget.cpp \
+    editors/tilesets/tilesetimagedialog.cpp \
+    editors/tilesets/tilesetimagedocument.cpp \
+    editors/tilesets/tilesetimageview.cpp \
+    editors/tilesets/tilesetsavedialog.cpp \
     editors/troops/edittroops.cpp \
     editors/troops/troopeventpage.cpp \
     editors/troops/trooppageconditiondialog.cpp \
@@ -223,6 +228,7 @@ HEADERS += \
     RXIO2/rxexception.h \
     RXIO2/searchthread.h \
     RXIO2/writer.h \
+    RXIO2/tilesetmapping.h \
     dialogs/audiodialog.h \
     dialogs/combodialog.h \
     dialogs/imagechooserdialog.h \
@@ -274,6 +280,10 @@ HEADERS += \
     editors/tilesets/edittilesets.h \
     editors/tilesets/tile.h \
     editors/tilesets/tileseteditwidget.h \
+    editors/tilesets/tilesetimagedialog.h \
+    editors/tilesets/tilesetimagedocument.h \
+    editors/tilesets/tilesetimageview.h \
+    editors/tilesets/tilesetsavedialog.h \
     editors/troops/edittroops.h \
     editors/troops/troopeventpage.h \
     editors/troops/trooppageconditiondialog.h \
@@ -392,6 +402,8 @@ FORMS += \
     editors/states/editstates.ui \
     editors/system/editsystem.ui \
     editors/tilesets/edittilesets.ui \
+    editors/tilesets/tilesetimagedialog.ui \
+    editors/tilesets/tilesetsavedialog.ui \
     editors/troops/edittroops.ui \
     editors/troops/troopeventpage.ui \
     editors/troops/trooppageconditiondialog.ui \
