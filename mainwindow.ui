@@ -235,6 +235,7 @@
    <addaction name="actionEvents"/>
    <addaction name="separator"/>
    <addaction name="actionPen"/>
+   <addaction name="actionFlood_Fill"/>
    <addaction name="actionSelect"/>
    <addaction name="separator"/>
    <addaction name="actionMap_JSON"/>
@@ -404,8 +405,16 @@
    <property name="checkable">
     <bool>true</bool>
    </property>
+   <property name="icon">
+    <iconset>
+     <normalon>:/icons/icons/flood-fill.svg</normalon>
+    </iconset>
+   </property>
    <property name="text">
     <string>Flood Fill</string>
+   </property>
+   <property name="toolTip">
+    <string>Flood Fill: fill an area of equal tiles with the chosen tiles</string>
    </property>
   </action>
   <action name="actionUndo">

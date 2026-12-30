@@ -273,6 +273,20 @@ Select \menu{Draw $\rightarrow$ Pen} (\key{F9}).
 \end{itemize}
 Drawing always affects the current layer only.
 
+\subsection{Filling (Flood Fill)}
+
+Select \menu{Draw $\rightarrow$ Flood Fill} or the bucket in the toolbar.
+\begin{itemize}
+  \item \textbf{Left mouse button:} fills the connected area of equal tiles on the current
+        layer with the chosen tiles. Tiles are connected to the left, right, top and bottom,
+        not diagonally. All shapes of one autotile count as equal.
+  \item A multi-tile brush is repeated like a pattern, starting at the clicked tile.
+        Autotile borders in and around the area are adjusted.
+  \item \textbf{Right mouse button:} takes tiles of the map as brush, like with the pen.
+        The fill tool stays selected.
+\end{itemize}
+One fill is one undo step.
+
 \subsection{Selecting, moving and copying}
 
 Select \menu{Draw $\rightarrow$ Select} (toolbar) and drag a rectangle over the map.
@@ -808,7 +822,7 @@ The map data is a table with the index $x + y\cdot\textit{width} + \textit{layer
 
 Some menu entries exist but have no function yet: \menu{File $\rightarrow$ New},
 \menu{File $\rightarrow$ Export RGSSAD}, \menu{Edit $\rightarrow$ Redo},
-\menu{Draw $\rightarrow$ Rectangle Fill} and \menu{Flood Fill}, \menu{Help $\rightarrow$ About}.
+\menu{Draw $\rightarrow$ Rectangle Fill}, \menu{Help $\rightarrow$ About}.
 The \ui{Command} option of the event search is not available yet.
 
 

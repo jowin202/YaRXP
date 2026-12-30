@@ -24,6 +24,10 @@ The project is saved together with the image, because both only fit together. If
 
 Only PNG images in the project folder can be edited.
 
+## Map editor
+
+Flood fill has a button in the toolbar, between the pen and the selection, with its own icon. Before, it was only in the *Draw* menu.
+
 ## Fixes
 
 - Graphics and audio files with `[`, `*` or `?` in their name are found. Before, a tileset named *Town [old]* showed no image, because the name was read as a search pattern.
