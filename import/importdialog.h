@@ -13,6 +13,8 @@
 #include <QJsonObject>
 #include <QHash>
 
+#include "RXIO2/tilesetmapping.h"
+
 class RPGDB;
 namespace Ui {
 class ImportDialog;
@@ -75,6 +77,9 @@ private:
     QHash<int,int> stored_tile_mapping(int map_id, int tileset_id) const; //mapping + overrides
     QHash<QString,int> stored_merges(int map_id, int tileset_id) const;   //merges + merge overrides, only merged cells
     void update_marks(); //adjusted maps (for the selected tileset) are shown bold
+    //the image of a tileset of this project was edited (TilesetImageDialog) while the dialog is open:
+    //the adjustments to it get the new tile ids
+    void tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping);
     void rebuild_adjusted(); //applies mapping + overrides to the map, updates marks and statistics
 
     int effective_id(int source_id) const;
@@ -133,6 +138,7 @@ private:
     int id = 0;
     QHash<int,QTreeWidgetItem*> id_map;
     QHash<QString, Adjustment> adjustments;
+    QHash<int,int> image_edits; //tileset id -> how often its image was edited, a running comparison has the old one
 };
 
 #endif // IMPORTDIALOG_H

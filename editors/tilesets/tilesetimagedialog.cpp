@@ -11,6 +11,8 @@
 #include <QHeaderView>
 #include <QImageReader>
 #include <QInputDialog>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPainter>
@@ -41,7 +43,9 @@ TilesetImageDialog::TilesetImageDialog(RPGDB *db, QWidget *parent) :
     tools->addButton(this->ui->button_select, TilesetImageView::SELECT);
     tools->addButton(this->ui->button_pencil, TilesetImageView::PENCIL);
     tools->addButton(this->ui->button_eraser, TilesetImageView::ERASER);
+    tools->addButton(this->ui->button_fill, TilesetImageView::FILL);
     tools->addButton(this->ui->button_pick, TilesetImageView::PICK);
+    this->draw_tool = TilesetImageView::PENCIL;
     connect(tools, &QButtonGroup::idClicked, this, &TilesetImageDialog::set_tool);
 
     this->ui->uses->header()->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -54,7 +58,7 @@ TilesetImageDialog::TilesetImageDialog(RPGDB *db, QWidget *parent) :
     connect(view, &TilesetImageView::scroll_to, this, [=](QPoint pos) { this->ui->scroll_area->ensureVisible(pos.x(), pos.y(), 0, 24); });
     connect(view, &TilesetImageView::color_picked, this, [=](const QColor &color) {
         this->set_color(color);
-        this->ui->button_pencil->click();
+        this->use_draw_tool();
     });
     connect(this->ui->check_grid, &QCheckBox::toggled, view, &TilesetImageView::set_grid);
     connect(this->ui->check_ids, &QCheckBox::toggled, view, &TilesetImageView::set_ids);
@@ -145,8 +149,15 @@ void TilesetImageDialog::show_position(int position)
 
 void TilesetImageDialog::set_tool(int tool)
 {
+    if (tool == TilesetImageView::PENCIL || tool == TilesetImageView::FILL) this->draw_tool = tool;
     this->ui->view->set_tool(tool);
     this->show_hint(-1, QPoint());
+}
+
+//a color was chosen: back to the tool that uses it
+void TilesetImageDialog::use_draw_tool()
+{
+    (this->draw_tool == TilesetImageView::FILL ? this->ui->button_fill : this->ui->button_pencil)->click();
 }
 
 void TilesetImageDialog::set_color(const QColor &color)
@@ -274,6 +285,8 @@ void TilesetImageDialog::show_hint(int position, const QPoint &pixel)
         this->ui->label_hint->setText(tr("Drag to select tiles, drag selected tiles to move them. The numbers at the left select whole rows."));
     else if (this->ui->button_pick->isChecked())
         this->ui->label_hint->setText(tr("Click a pixel to draw with its color."));
+    else if (this->ui->button_fill->isChecked())
+        this->ui->label_hint->setText(tr("Click to fill the area that has the color of the pixel, also across tiles. Hold Shift to stay inside the tile."));
     else
         this->ui->label_hint->setText(tr("Hold the mouse button to draw. The image is only overwritten when you save it."));
 }
@@ -305,7 +318,7 @@ void TilesetImageDialog::on_button_color_clicked()
     QColor chosen = QColorDialog::getColor(this->color, this, tr("Choose Color"), QColorDialog::ShowAlphaChannel);
     if (!chosen.isValid()) return;
     this->set_color(chosen);
-    this->ui->button_pencil->click();
+    this->use_draw_tool();
 }
 
 void TilesetImageDialog::on_button_delete_clicked()
@@ -323,12 +336,36 @@ void TilesetImageDialog::on_button_copy_clicked()
     QGuiApplication::clipboard()->setImage(this->document->copy(this->ui->view->get_selection()));
 }
 
+//the top left corner of the selection, like copy() takes it: a copy that is pasted on its own
+//selection lands where it came from, also when the selection is not a rectangle
+int TilesetImageDialog::paste_position() const
+{
+    int column = COLUMNS - 1, row = this->document->rows() - 1;
+    for (int i : this->ui->view->get_selection())
+    {
+        column = qMin(column, i % COLUMNS);
+        row = qMin(row, i / COLUMNS);
+    }
+    return row * COLUMNS + column;
+}
+
+//a tileset is 8 tiles wide: asks before the rest of a wider image is left out
+bool TilesetImageDialog::accept_width(const QImage &image, const QString &title)
+{
+    const int width = TilesetImageDocument::SIZE * COLUMNS;
+    if (image.width() <= width) return true;
+    return QMessageBox::warning(this, title,
+                                tr("The image is %1 pixels wide, a tileset is %2 pixels wide. Only its left %3 columns of tiles are used, the rest is left out.")
+                                .arg(image.width()).arg(width).arg(COLUMNS),
+                                QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok) == QMessageBox::Ok;
+}
+
 void TilesetImageDialog::on_button_paste_clicked()
 {
-    const QSet<int> &selection = this->ui->view->get_selection();
     const QImage image = QGuiApplication::clipboard()->image();
-    if (selection.isEmpty() || image.isNull()) return;
-    this->select(this->document->paste(image, *std::min_element(selection.begin(), selection.end())));
+    if (this->ui->view->get_selection().isEmpty() || image.isNull()) return;
+    if (!this->accept_width(image, tr("Paste"))) return;
+    this->select(this->document->paste(image, this->paste_position()));
 }
 
 QString TilesetImageDialog::choose_image(const QString &title)
@@ -348,11 +385,10 @@ void TilesetImageDialog::on_button_replace_clicked()
     QString name = this->choose_image(tr("Replace Tiles with Image"));
     if (name.isEmpty()) return;
     QImage image(name);
-    const QSet<int> &selection = this->ui->view->get_selection();
-    if (image.isNull() || selection.isEmpty())
+    if (image.isNull() || this->ui->view->get_selection().isEmpty())
         QMessageBox::warning(this, tr("Replace Tiles"), tr("The image could not be read."));
-    else
-        this->select(this->document->paste(image, *std::min_element(selection.begin(), selection.end())));
+    else if (this->accept_width(image, tr("Replace Tiles")))
+        this->select(this->document->paste(image, this->paste_position()));
 }
 
 void TilesetImageDialog::on_button_append_clicked()
@@ -362,7 +398,7 @@ void TilesetImageDialog::on_button_append_clicked()
     QImage image(name);
     if (image.isNull())
         QMessageBox::warning(this, tr("Append Image"), tr("The image could not be read."));
-    else
+    else if (this->accept_width(image, tr("Append Image")))
         this->select(this->document->append(image));
 }
 
@@ -482,6 +518,17 @@ void TilesetImageDialog::on_button_save_clicked()
         return;
     }
     QGuiApplication::restoreOverrideCursor();
+
+    //a tileset that was copied in the database before (Ctrl+C) still has the flags of the old image
+    QSettings settings;
+    QJsonParseError error;
+    const QJsonObject copied = QJsonDocument::fromJson(settings.value("copied_tilesets").toByteArray(), &error).object();
+    const QString copied_image = copied.value("@tileset_name").toString();
+    if (error.error == QJsonParseError::NoError && !copied_image.isEmpty()
+            && settings.value("copied_tilesets_path").toString() == this->db->tileset_dir
+            && FileOpener(this->db->tileset_dir, copied_image).get_image_path() == this->image_path)
+        settings.setValue("copied_tilesets", QJsonDocument(mapping.tileset(copied)).toJson(QJsonDocument::Compact));
+
     emit image_saved();
     this->document->load(this->image_path); //nothing left to discard
     this->close();

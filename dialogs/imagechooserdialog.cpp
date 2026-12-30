@@ -26,6 +26,10 @@ ImageChooserDialog::ImageChooserDialog(RPGDB *db, QString character_name, int ch
     this->tile_id = tile_id;
     this->tileset_id = tileset_id;
 
+    //the tileset image editor may renumber the tiles: nothing may return an old tile id later
+    if (tileset_id > 0)
+        connect(db, &RPGDB::tileset_edit_started, this, &QWidget::close);
+
     if (tileset_id == 0) //called from moveroute
     {
         this->ui->groupBox->setVisible(false);

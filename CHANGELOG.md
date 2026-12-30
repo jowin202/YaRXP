@@ -7,7 +7,7 @@
 - **Delete** tiles and leave blank ones, or delete them and close the gap. Delete, insert and append rows, and remove empty rows.
 - **Move** tiles by dragging them. They swap places with the tiles at the target, so nothing gets lost.
 - **Replace** graphics from the clipboard or an image file, and copy or export tiles for other programs.
-- **Draw** single pixels with a pencil and an eraser, and pick colors from the image.
+- **Draw** single pixels with a pencil and an eraser, **fill** an area of one color (also across tiles, with Shift only inside the tile), and pick colors from the image.
 - See which maps and events use the selected tiles, mark unused tiles or select all of them.
 - Show the tile ids on the tiles. The tileset editor itself has a *Tile ID* view too, and shows the id of the tile under the mouse.
 - Undo and redo, up to 200 steps.
@@ -16,9 +16,17 @@ The image is only overwritten after a confirmation. It lists all tilesets with t
 
 Passage, priority, bush, counter and terrain flags move with their tiles. This includes all other tilesets that use the same image. Cells and event graphics with a deleted tile become empty.
 
+What was opened or copied before follows too: an event window that is still open gets the new tile id of its graphic, a copied map gets the new tile ids and a copied tileset the new flags, so they can be saved and pasted afterwards. The windows *Import* and *Import Screenshot* keep their adjusted tiles, corrections by hand and results with the new tile ids. A tile that was deleted counts as missing there again, and a comparison that was still running has to be started again.
+
+An image that is wider than a tileset (256 pixels) can still be pasted or appended. A question says that only its left 8 columns of tiles are used.
+
 The project is saved together with the image, because both only fit together. If something cannot be written, all files go back to their old state. The old image, tilesets and maps are kept in the folder *Tileset Backups* of the project (this can be switched off in the confirmation).
 
 Only PNG images in the project folder can be edited.
+
+## Fixes
+
+- Graphics and audio files with `[`, `*` or `?` in their name are found. Before, a tileset named *Town [old]* showed no image, because the name was read as a search pattern.
 
 ## X-mas Update 2026 (2026-12-24)
 

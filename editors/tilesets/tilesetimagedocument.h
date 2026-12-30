@@ -59,10 +59,14 @@ public:
     //the tiles with their bounding rectangle, everything else transparent
     QImage copy(const QSet<int> &positions) const;
 
-    //drawing single pixels: one undo step from begin to end
-    void begin_stroke() { this->push(); }
+    //drawing single pixels: one undo step from begin to end. Every other operation (also undo
+    //and redo) ends a stroke that is still open, draw() does nothing without one
+    void begin_stroke();
     void draw(const QPoint &pixel, const QColor &color, int size);
     void end_stroke();
+    //fills the area that has the color of this pixel and is connected to it (not diagonally),
+    //also across tiles (only_tile: not). One undo step
+    void fill(const QPoint &pixel, const QColor &color, bool only_tile);
     QColor color_at(const QPoint &pixel) const;
 
     bool can_undo() const { return !undo_steps.isEmpty(); }
@@ -87,6 +91,7 @@ private:
     QVector<Slot> tiles;
     QList<QVector<Slot>> undo_steps;
     QList<QVector<Slot>> redo_steps;
+    bool stroke = false; //between begin_stroke and end_stroke
     QImage loaded; //for format, resolution and color space
 };
 

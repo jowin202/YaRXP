@@ -6,6 +6,8 @@
 
 #include <QMouseEvent>
 
+#include "RXIO2/tilesetmapping.h"
+
 class RPGDB;
 class ImageDisplayWidget : public QLabel
 {
@@ -38,6 +40,10 @@ public slots:
     { this->current_file = file; this->update_image(); emit image_changed(); }
     void set_hue(int hue)
     { this->hue = hue; this->update_image(); emit hue_changed(); }
+
+private slots:
+    //the image of a tileset was edited while the event is open: the tile has a new id (0: deleted)
+    void tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping);
 
 private:
     RPGDB *db;

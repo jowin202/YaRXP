@@ -16,7 +16,7 @@ class TilesetImageView : public QWidget
 {
     Q_OBJECT
 public:
-    enum Tool { SELECT, PENCIL, ERASER, PICK };
+    enum Tool { SELECT, PENCIL, ERASER, PICK, FILL };
 
     explicit TilesetImageView(QWidget *parent = nullptr);
 

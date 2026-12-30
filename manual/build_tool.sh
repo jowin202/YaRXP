@@ -17,11 +17,11 @@ for line in open(root + '/YaRXP.pro').read().split('\n'):
         f = m.group(2)
         f = src if f == 'main.cpp' else root + '/' + f
         line = m.group(1) + f + m.group(4)
-    if re.match(r'^\s*(RC_ICONS|ICON)\s*=', line):
+    if re.match(r'^\s*(\w+\s*:\s*)?(RC_ICONS|ICON)\s*=', line): #also "macx: ICON = ..."
         continue
     out.append(line)
 open('tool.pro', 'w').write('\n'.join(out) + '\nINCLUDEPATH += ' + root + '\nTARGET = tool\n')
 PY
 qmake6 tool.pro >/dev/null
-make -j"$(nproc)" >/dev/null
+make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)" >/dev/null #macOS has no nproc
 find "$BUILD" -name tool -type f -perm -u+x | head -1

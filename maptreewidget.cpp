@@ -279,6 +279,7 @@ void MapTreeWidget::copy_map()
     QSettings settings;
     settings.setValue("copied_map", doc.toJson(QJsonDocument::Compact));
     settings.setValue("copied_map_name", mic->get_name(this->current_map_id()));
+    settings.setValue("copied_map_project", mic->get_db()->project_dir); //see MapView::tileset_image_changed
 }
 
 void MapTreeWidget::paste_map()

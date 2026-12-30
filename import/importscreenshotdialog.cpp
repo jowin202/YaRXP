@@ -66,6 +66,8 @@ ImportScreenshotDialog::ImportScreenshotDialog(RPGDB *db, QWidget *parent) :
     connect(a->horizontalScrollBar(), &QScrollBar::valueChanged, b->horizontalScrollBar(), &QScrollBar::setValue);
     connect(b->horizontalScrollBar(), &QScrollBar::valueChanged, a->horizontalScrollBar(), &QScrollBar::setValue);
 
+    connect(db, &RPGDB::tileset_image_changed, this, &ImportScreenshotDialog::tileset_image_changed);
+
     this->ui->label_map->installEventFilter(this);
     this->ui->label_map->setCursor(Qt::PointingHandCursor);
     this->ui->button_convert->setEnabled(false);
@@ -88,6 +90,27 @@ void ImportScreenshotDialog::load_tileset()
     QJsonObject tileset = this->db->get_tileset_by_id(this->tileset_id());
     this->tileset_img = FileOpener(this->db->tileset_dir, tileset.value("@tileset_name").toString()).get_image();
     this->autotiles_img = ImportDialog::get_autotiles_image(this->db, tileset);
+}
+
+void ImportScreenshotDialog::tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping)
+{
+    if (!tilesets.contains(this->tileset_id())) return;
+    this->load_tileset();
+    if (this->matcher) this->matcher_outdated = true; //it compares with the old image
+    if (this->ground.isEmpty()) return;
+
+    //a cell whose tile was deleted is empty and marked like a cell without fitting tile
+    for (QVector<int> *layer : {&this->ground, &this->overlay})
+        for (int i = 0; i < layer->count(); i++)
+        {
+            if (mapping.is_deleted(layer->at(i)))
+            {
+                this->distance[i] = 2 * ScreenshotMatcher::ROUGH;
+                this->manual.remove(i);
+            }
+            (*layer)[i] = mapping.id(layer->at(i));
+        }
+    this->update_map_view();
 }
 
 QImage ImportScreenshotDialog::tile_image(int id)
@@ -225,6 +248,12 @@ void ImportScreenshotDialog::start(int mode)
         this->ui->label_result->setText(QString("Grid detected: %1 px per tile. Check the grid lines on the left, then press Convert.").arg(s, 0, 'f', 3));
     });
     connect(m, &ScreenshotMatcher::has_result, this, [=](int w, int h, QVector<int> ground, QVector<int> overlay, QVector<float> distance){
+        if (this->matcher_outdated)
+        {
+            //compared with the old image: its tiles may have other ids and graphics now
+            this->clear_result("The tileset image was edited while converting: press Convert again.");
+            return;
+        }
         this->map_w = w;
         this->map_h = h;
         this->ground = ground;
@@ -239,6 +268,7 @@ void ImportScreenshotDialog::start(int mode)
     });
     connect(m, &QThread::finished, m, &QObject::deleteLater);
 
+    this->matcher_outdated = false;
     this->set_busy(true);
     if (mode == ScreenshotMatcher::CONVERT)
         this->ui->label_result->setText("Converting ...");

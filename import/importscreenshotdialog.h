@@ -7,6 +7,8 @@
 #include <QSet>
 #include <QPointer>
 
+#include "RXIO2/tilesetmapping.h"
+
 class RPGDB;
 class ScreenshotMatcher;
 
@@ -56,6 +58,9 @@ private:
     void update_screenshot_view();
     void update_map_view();
     void choose_tile(int x, int y);
+    //the image of a tileset was edited (TilesetImageDialog) while the dialog is open: the result
+    //gets the new tile ids
+    void tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping);
 
     Ui::ImportScreenshotDialog *ui;
     RPGDB *db;
@@ -63,6 +68,7 @@ private:
     QImage tileset_img;
     QImage autotiles_img;
     QPointer<ScreenshotMatcher> matcher;
+    bool matcher_outdated = false; //the tileset image was edited while it is running
     bool grid_by_hand = false; //tile size or offset changed by hand: kept when the tileset changes
 
     //result

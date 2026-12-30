@@ -56,6 +56,8 @@ ImportDialog::ImportDialog(RPGDB *db, QWidget *parent) :
     //click on the converted map -> choose a replacement tile
     this->ui->label_after->installEventFilter(this);
 
+    connect(db, &RPGDB::tileset_image_changed, this, &ImportDialog::tileset_image_changed);
+
     connect(this->ui->treeWidget, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *, int column) {
         if (column == 0) this->update_checked_button();
     });
@@ -571,6 +573,55 @@ QHash<QString,int> ImportDialog::stored_merges(int map_id, int tileset_id) const
     return result;
 }
 
+//Target tile ids after the image of their tileset was edited. A target tile that was deleted:
+//with scores (found by comparing) the source tile has no fitting tile again and can be added,
+//without (chosen by hand, merged cells) the entry is dropped
+template <typename Key>
+static void move_targets(const TilesetMapping &mapping, QHash<Key,int> &targets, QHash<Key,int> *scores)
+{
+    for (auto it = targets.begin(); it != targets.end(); )
+    {
+        const bool deleted = mapping.is_deleted(it.value());
+        it.value() = mapping.id(it.value());
+        if (deleted && scores != nullptr)
+            scores->insert(it.key(), TilesetCompare::ROUGH + 1);
+        if (deleted && scores == nullptr) it = targets.erase(it);
+        else ++it;
+    }
+}
+
+void ImportDialog::tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping)
+{
+    for (int tileset : tilesets)
+        this->image_edits[tileset]++;
+
+    //the current map is in here too (store_adjustment)
+    for (auto it = this->adjustments.begin(); it != this->adjustments.end(); )
+    {
+        Adjustment &a = it.value();
+        if (!tilesets.contains(it.key().section(':', 1).toInt()))
+        {
+            ++it;
+            continue;
+        }
+        move_targets(mapping, a.mapping, &a.scores);
+        move_targets<int>(mapping, a.overrides, nullptr);
+        move_targets<QString>(mapping, a.merges, nullptr);
+        move_targets<QString>(mapping, a.merge_overrides, nullptr);
+        //it only had corrections by hand, and their tiles are gone
+        if (!a.adjusted && a.overrides.isEmpty() && a.merge_overrides.isEmpty()) it = this->adjustments.erase(it);
+        else ++it;
+    }
+
+    //the right side shows the tileset: new tile ids and graphics
+    if (!tilesets.contains(this->target_tileset_id())) return;
+    this->update_marks();
+    if (this->secondary_db == 0 || this->map.isEmpty()) return;
+    this->reset_adjustment("Not adjusted yet: the right side shows the original tile ids with the selected tileset.");
+    this->restore_adjustment();
+    this->display_maps();
+}
+
 void ImportDialog::update_marks()
 {
     QString tileset = db->get_tileset_by_id(this->target_tileset_id()).value("@name").toString();
@@ -618,9 +669,17 @@ void ImportDialog::on_button_adjust_clicked()
     this->ui->label_result->setText("Comparing tiles ...");
     int map_id = this->id;
     int tileset_id = this->target_tileset_id();
+    int image_edit = this->image_edits.value(tileset_id);
     connect(compare, &TilesetCompare::has_result, this, [=](QJsonObject mapping, QJsonObject scores,
                                                            QJsonObject merges, QJsonObject merge_scores)
     {
+        if (image_edit != this->image_edits.value(tileset_id))
+        {
+            //compared with the old image: its tiles may have other ids and graphics now
+            if (map_id == this->id && tileset_id == this->target_tileset_id())
+                this->ui->label_result->setText("The tileset image was edited while the tiles were compared: press Adjust Tileset again.");
+            return;
+        }
         if (map_id != this->id || tileset_id != this->target_tileset_id())
         {
             //selection changed meanwhile: store the result for that map, it is shown when it is chosen again

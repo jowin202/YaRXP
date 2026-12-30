@@ -63,6 +63,7 @@ private slots:
 
 private:
     void set_tool(int tool);
+    void use_draw_tool();
     void set_color(const QColor &color);
     void update_buttons();
     void update_selection_info();
@@ -71,6 +72,8 @@ private:
     QList<int> selected_rows() const;
     void insert_rows(bool above);
     QString choose_image(const QString &title);
+    int paste_position() const;
+    bool accept_width(const QImage &image, const QString &title);
     bool may_discard();
 
     Ui::TilesetImageDialog *ui;
@@ -83,6 +86,7 @@ private:
     QList<TilesetMapUse> uses;
     QVector<bool> unused; //original position -> not on any map or event
     QColor color = Qt::black;
+    int draw_tool; //pencil or fill: the tool to go back to when a color was chosen
 };
 
 #endif // TILESETIMAGEDIALOG_H

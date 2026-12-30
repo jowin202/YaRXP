@@ -20,6 +20,7 @@ public:
 private:
     QString path;
     QString name;
+    QString filter; //the name for QDir, without wildcards
 };
 
 #endif // FILEOPENER_H

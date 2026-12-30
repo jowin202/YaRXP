@@ -102,8 +102,17 @@ void MapView::tileset_image_changed(const QList<int> &tilesets, const TilesetMap
             for (int i = 2; i < this->brush.length(); i++)
                 this->brush[i] = mapping.id(this->brush.at(i));
 
-        //copied tiles do not know their tileset: drop them instead of pasting wrong tiles
         QSettings settings;
+        //a copied map of this project knows its tileset: it gets the new tile ids like the other maps
+        if (settings.value("copied_map_project").toString() == this->db->project_dir)
+        {
+            QJsonParseError error;
+            const QJsonObject map = QJsonDocument::fromJson(settings.value("copied_map").toByteArray(), &error).object();
+            if (error.error == QJsonParseError::NoError && tilesets.contains(map.value("@tileset_id").toInt()))
+                settings.setValue("copied_map", QJsonDocument(mapping.map(map)).toJson(QJsonDocument::Compact));
+        }
+
+        //copied tiles do not know their tileset: drop them instead of pasting wrong tiles
         const QJsonArray tiles = QJsonDocument::fromJson(settings.value("copied_map_part").toByteArray()).array();
         for (int i = 2; i < tiles.count(); i++)
             if (mapping.id(tiles.at(i).toInt()) != tiles.at(i).toInt())

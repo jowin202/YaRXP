@@ -68,6 +68,7 @@ QString TilesetImageDocument::load(const QString &path)
     this->original = this->tiles;
     this->undo_steps.clear();
     this->redo_steps.clear();
+    this->stroke = false;
     emit changed();
     return QString();
 }
@@ -157,6 +158,7 @@ TilesetMapping TilesetImageDocument::mapping() const
 
 void TilesetImageDocument::push()
 {
+    this->end_stroke(); //a shortcut while the mouse was drawing: the stroke is a step of its own
     this->undo_steps.append(this->tiles);
     if (this->undo_steps.count() > MAX_STEPS) this->undo_steps.removeFirst();
 }
@@ -172,6 +174,7 @@ void TilesetImageDocument::finish()
 
 void TilesetImageDocument::undo()
 {
+    this->end_stroke();
     if (this->undo_steps.isEmpty()) return;
     this->redo_steps.append(this->tiles);
     this->tiles = this->undo_steps.takeLast();
@@ -180,6 +183,7 @@ void TilesetImageDocument::undo()
 
 void TilesetImageDocument::redo()
 {
+    this->end_stroke();
     if (this->redo_steps.isEmpty()) return;
     this->undo_steps.append(this->tiles);
     this->tiles = this->redo_steps.takeLast();
@@ -314,8 +318,15 @@ QImage TilesetImageDocument::copy(const QSet<int> &positions) const
     return result;
 }
 
+void TilesetImageDocument::begin_stroke()
+{
+    this->push();
+    this->stroke = true;
+}
+
 void TilesetImageDocument::draw(const QPoint &pixel, const QColor &color, int size)
 {
+    if (!this->stroke) return; //there would be no undo step for it
     const QRgb value = color.alpha() == 0 ? qRgba(0, 0, 0, 0) : color.rgba();
     for (int dy = 0; dy < size; dy++)
         for (int dx = 0; dx < size; dx++)
@@ -330,6 +341,48 @@ void TilesetImageDocument::draw(const QPoint &pixel, const QColor &color, int si
 
 void TilesetImageDocument::end_stroke()
 {
+    if (!this->stroke) return;
+    this->stroke = false;
+    this->finish();
+}
+
+void TilesetImageDocument::fill(const QPoint &pixel, const QColor &color, bool only_tile)
+{
+    QRect area(0, 0, COLUMNS * SIZE, this->rows() * SIZE);
+    if (!area.contains(pixel)) return;
+    if (only_tile) area = QRect(pixel.x() / SIZE * SIZE, pixel.y() / SIZE * SIZE, SIZE, SIZE);
+
+    auto at = [this](int x, int y) {
+        return reinterpret_cast<const QRgb*>(this->tiles.at(y / SIZE * COLUMNS + x / SIZE).image.constScanLine(y % SIZE))[x % SIZE];
+    };
+    //transparent pixels are one color, whatever is left in their color channels
+    const QRgb value = color.alpha() == 0 ? qRgba(0, 0, 0, 0) : color.rgba();
+    const QRgb old = at(pixel.x(), pixel.y());
+    auto is_old = [old](QRgb c) { return qAlpha(old) == 0 ? qAlpha(c) == 0 : c == old; };
+    if (is_old(value)) return; //the area has this color already, and filled pixels have to differ from it
+
+    this->push();
+    //line by line: a line is filled from a seed to both sides, then every run of the old color
+    //above and below it gets a seed
+    QVector<QPoint> seeds = { pixel };
+    while (!seeds.isEmpty())
+    {
+        const QPoint seed = seeds.takeLast();
+        const int y = seed.y();
+        if (!is_old(at(seed.x(), y))) continue; //filled from another line meanwhile
+        int left = seed.x(), right = seed.x();
+        while (left > area.left() && is_old(at(left - 1, y))) left--;
+        while (right < area.right() && is_old(at(right + 1, y))) right++;
+        for (int x = left; x <= right; x++)
+            reinterpret_cast<QRgb*>(this->tiles[y / SIZE * COLUMNS + x / SIZE].image.scanLine(y % SIZE))[x % SIZE] = value;
+        for (int next : {y - 1, y + 1})
+        {
+            if (next < area.top() || next > area.bottom()) continue;
+            for (int x = left; x <= right; x++)
+                if (is_old(at(x, next)) && (x == left || !is_old(at(x - 1, next))))
+                    seeds.append(QPoint(x, next));
+        }
+    }
     this->finish();
 }
 

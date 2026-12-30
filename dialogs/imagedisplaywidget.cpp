@@ -101,7 +101,17 @@ void ImageDisplayWidget::set_data_from_page(RPGDB *db, QString character_name, i
     this->tile_id = tile_id;
     this->tileset_id = tileset_id;
 
+    //otherwise the event would write its old tile id back to the map
+    connect(db, &RPGDB::tileset_image_changed, this, &ImageDisplayWidget::tileset_image_changed, Qt::UniqueConnection);
+
     this->set_background_color();
+    this->update_image();
+}
+
+void ImageDisplayWidget::tileset_image_changed(const QList<int> &tilesets, const TilesetMapping &mapping)
+{
+    if (this->mode != ImageDialog::EVENTPAGE || !tilesets.contains(this->tileset_id)) return;
+    this->tile_id = mapping.id(this->tile_id);
     this->update_image();
 }
 

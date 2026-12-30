@@ -18,7 +18,12 @@ TilesetImageView::TilesetImageView(QWidget *parent) : QWidget(parent)
 void TilesetImageView::set_document(TilesetImageDocument *document)
 {
     this->document = document;
-    connect(document, &TilesetImageDocument::changed, this, &TilesetImageView::document_changed);
+    connect(document, &TilesetImageDocument::changed, this, [=]() {
+        //changed by a shortcut while the mouse was dragging (the view itself finishes its action
+        //first): the stroke was ended, and tiles that were being moved may be gone
+        this->action = NOTHING;
+        this->document_changed();
+    });
     this->document_changed();
 }
 
@@ -255,6 +260,12 @@ void TilesetImageView::mousePressEvent(QMouseEvent *event)
     {
         QColor picked = this->document->color_at(this->pixel_at(pos));
         if (picked.alpha() > 0) emit color_picked(picked);
+        return;
+    }
+    if (this->tool == FILL)
+    {
+        //Shift: the color stays inside the tile
+        this->document->fill(this->pixel_at(pos), this->color, event->modifiers().testFlag(Qt::ShiftModifier));
         return;
     }
     if (this->tool == PENCIL || this->tool == ERASER)
