@@ -16,10 +16,12 @@ var origin := Vector2i.ZERO
 var data: Dictionary = {}
 var layers: Array[TileMapLayer] = []
 var events: Array = []
+var _events_by_id := {}
 
 
 func _ready() -> void:
-	data = PBS.read_json("res://data/maps/Map%03d.json" % map_id, {})
+	var loaded: Variant = Game.read_data("res://data/maps/Map%03d.json" % map_id, {})
+	data = loaded if loaded is Dictionary else {}
 	for n in ["Layer1", "Layer2", "Layer3"]:
 		var layer := get_node_or_null(n) as TileMapLayer
 		if layer != null:
@@ -29,64 +31,45 @@ func _ready() -> void:
 	if container != null:
 		for child in container.get_children():
 			if child.has_method("setup"):
-				child.setup(map_id, tileset_id, origin, event_data.get(str(child.event_id), {}))
+				var d: Variant = event_data.get(str(child.event_id), {})
+				child.setup(map_id, tileset_id, d if d is Dictionary else {})
 				events.append(child)
+				_events_by_id[child.event_id] = child
 
 
-func contains(local: Vector2i) -> bool:
-	return local.x >= 0 and local.y >= 0 and local.x < map_size.x and local.y < map_size.y
+func contains(lx: int, ly: int) -> bool:
+	return lx >= 0 and ly >= 0 and lx < map_size.x and ly < map_size.y
 
 
-func events_at(local: Vector2i) -> Array:
+func event(id: int):
+	return _events_by_id.get(id)
+
+
+## Events with an active page that cover the tile.
+func events_at(lx: int, ly: int) -> Array:
 	var out := []
 	for e in events:
-		if e.tile == local and e.visible:
+		if not e.page.is_empty() and e.at(lx, ly):
 			out.append(e)
 	return out
 
 
-## RPG Maker XP passability: can the tile be left/entered in direction d (2, 4, 6, 8)?
-func passable(local: Vector2i, d: int) -> bool:
-	if not contains(local):
-		return false
-	var bit := 1 << (d / 2 - 1)
-	# tile events count as the top-most tile
+## Tile data of a layer (0-2) at a tile, null if the cell is empty.
+func tile_data(lx: int, ly: int, z: int) -> TileData:
+	if z < 0 or z >= layers.size():
+		return null
+	return layers[z].get_cell_tile_data(Vector2i(lx, ly))
+
+
+## Passage bits of a tile of the tileset (for events with a tile graphic).
+func tile_passage(tile_id: int) -> int:
 	var passages: Array = Game.tileset(tileset_id).get("passages", [])
-	for e in events_at(local):
-		if e.tile_id >= 384 and not e.through:
-			var p: int = int(passages[e.tile_id]) if e.tile_id < passages.size() else 0
-			if (p & bit) != 0 or (p & 0x0f) == 0x0f:
-				return false
-	for i in range(layers.size() - 1, -1, -1):
-		var td := layers[i].get_cell_tile_data(local)
-		if td == null:
-			continue
-		var p := int(td.get_custom_data("passage"))
-		if (p & bit) != 0:
-			return false
-		if (p & 0x0f) == 0x0f:
-			return false
-		if int(td.get_custom_data("priority")) == 0:
-			return true
-	return true
+	return int(passages[tile_id]) if tile_id >= 0 and tile_id < passages.size() else 0
 
 
-## Top-most terrain tag (Essentials: 1 Ledge, 2 Grass, 3 Sand, 5-9 water, 10 TallGrass, ...).
-func terrain_tag(local: Vector2i) -> int:
-	for i in range(layers.size() - 1, -1, -1):
-		var td := layers[i].get_cell_tile_data(local)
-		if td != null and int(td.get_custom_data("terrain_tag")) > 0:
-			return int(td.get_custom_data("terrain_tag"))
-	return 0
-
-
-## Counter tiles (passage bit 0x80): talking across them reaches the tile behind.
-func is_counter(local: Vector2i) -> bool:
-	for layer in layers:
-		var td := layer.get_cell_tile_data(local)
-		if td != null and (int(td.get_custom_data("passage")) & 0x80) != 0:
-			return true
-	return false
+func tile_priority(tile_id: int) -> int:
+	var priorities: Array = Game.tileset(tileset_id).get("priorities", [])
+	return int(priorities[tile_id]) if tile_id >= 0 and tile_id < priorities.size() else 0
 
 
 func refresh_events() -> void:

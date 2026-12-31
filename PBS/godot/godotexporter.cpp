@@ -16,6 +16,11 @@
 #include <algorithm>
 
 static const int TILE = 32;
+//A tileset image is cut into blocks of this many rows, placed side by side: the images of
+//RPG Maker XP are 8 tiles wide and can be very tall (Essentials "Outside": 16064 pixels),
+//taller than the textures of many graphics cards. Tile (x, y) of the tileset is at
+//(x + 8 * (y / BLOCK), y % BLOCK) in the exported image. character.gd has the same number.
+static const int TILESET_BLOCK_ROWS = 64;
 //RPG Maker XP changes the autotile frame every 16 frames at 40 fps
 static const double AUTOTILE_FRAME_SECONDS = 0.4;
 
@@ -164,6 +169,7 @@ bool GodotExporter::run()
         if (!this->export_maps()) return false;
     }
     this->write_system();
+    this->write_common_events();
     step();
 
     //asset index for the runtime (case-insensitive lookups)
@@ -455,10 +461,24 @@ QString GodotExporter::write_tileset(int tileset_id)
     {
         QString rel = "generated/tilesets/images/" + image_name + ".png";
         QDir().mkpath(QFileInfo(this->abs(rel)).absolutePath());
-        image.save(this->abs(rel), "PNG");
-        image_res = "res://" + rel;
         rows = qMin(image.height() / TILE, (int(passages.count()) - 384 + 7) / 8);
         int cols = qMin(8, image.width() / TILE);
+        int blocks = (rows + TILESET_BLOCK_ROWS - 1) / TILESET_BLOCK_ROWS;
+        if (blocks > 1)
+        {
+            //blocks of rows side by side (see TILESET_BLOCK_ROWS)
+            QImage wide(blocks * 8 * TILE, TILESET_BLOCK_ROWS * TILE, QImage::Format_ARGB32);
+            wide.fill(Qt::transparent);
+            QPainter painter(&wide);
+            painter.setCompositionMode(QPainter::CompositionMode_Source);
+            for (int b = 0; b < blocks; b++)
+                painter.drawImage(QPoint(b * 8 * TILE, 0), image,
+                                  QRect(0, b * TILESET_BLOCK_ROWS * TILE, 8 * TILE, TILESET_BLOCK_ROWS * TILE));
+            painter.end();
+            image = wide;
+        }
+        image.save(this->abs(rel), "PNG");
+        image_res = "res://" + rel;
 
         ext += QString("[ext_resource type=\"Texture2D\" path=%1 id=\"tex_0\"]\n").arg(quoted(image_res));
         ext_count++;
@@ -468,7 +488,7 @@ QString GodotExporter::write_tileset(int tileset_id)
         for (int y = 0; y < rows; y++)
             for (int x = 0; x < cols; x++)
                 if (384 + 8 * y + x < passages.count())
-                    sub += tile_lines(x, y, 384 + 8 * y + x);
+                    sub += tile_lines(x + 8 * (y / TILESET_BLOCK_ROWS), y % TILESET_BLOCK_ROWS, 384 + 8 * y + x);
         sub += "\n";
         sub_count++;
         res += "sources/0 = SubResource(\"atlas_0\")\n";
@@ -534,6 +554,7 @@ QString GodotExporter::write_tileset(int tileset_id)
     info.insert("name", ts.value("@name").toString());
     info.insert("image", image_res);
     info.insert("rows", rows);
+    info.insert("block_rows", TILESET_BLOCK_ROWS);
     info.insert("autotiles", autotile_sources);
     info.insert("passages", ints(passages));
     info.insert("priorities", ints(priorities));
@@ -654,6 +675,8 @@ bool GodotExporter::write_map(int map_id, QJsonObject mapinfo)
                     ax = (id - 384) % 8;
                     ay = (id - 384) / 8;
                     if (ay >= rows) continue;
+                    ax += 8 * (ay / TILESET_BLOCK_ROWS);
+                    ay %= TILESET_BLOCK_ROWS;
                 }
                 append_u16(bytes, x);
                 append_u16(bytes, y);
@@ -800,6 +823,22 @@ bool GodotExporter::export_maps()
     return true;
 }
 
+//the common events for the interpreter: index = id, entry 0 is null
+bool GodotExporter::write_common_events()
+{
+    QJsonArray out;
+    for (const QJsonValue &v : this->db->get_common_events())
+    {
+        if (!v.isObject())
+        {
+            out.append(QJsonValue());
+            continue;
+        }
+        out.append(this->convert(v));
+    }
+    return this->write_json("data/common_events.json", out);
+}
+
 bool GodotExporter::write_system()
 {
     QJsonObject system = this->db->get_system();
@@ -814,6 +853,9 @@ bool GodotExporter::write_system()
     out.insert("start", start);
     out.insert("switches", system.value("@switches").toArray());
     out.insert("variables", system.value("@variables").toArray());
+    //the sounds of cursor, confirm, cancel and buzzer (message boxes, choices)
+    for (const QString &key : {"cursor_se", "decision_se", "cancel_se", "buzzer_se"})
+        out.insert(key, this->convert(system.value("@" + key)));
     out.insert("windowskin", this->asset_path("Graphics/Windowskins", system.value("@windowskin_name").toString()));
     out.insert("title_graphic", this->asset_path("Graphics/Titles", system.value("@title_name").toString()));
 

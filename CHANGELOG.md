@@ -56,6 +56,29 @@ Pokémon Essentials is not a part of RPG Maker XP. *Editors → PBS Editor* is i
 
 The Godot export is a tool of the PBS editor, so it is hidden with it in other projects.
 
+### Godot export
+
+*PBS Editor → Godot Export* now makes a Godot 4.7 project that runs the game. Before, the exported project showed the maps and let the player walk, but no event did anything. Now you open the folder in Godot, press F5, and the game starts with its intro.
+
+The exported project contains an engine for Pokémon Essentials games, written in GDScript (folder `yarxp`). It works like RPG Maker XP and Essentials, with 40 game ticks per second:
+
+- **Events** with their pages and conditions (also the script switches of Essentials, e.g. `s:tsOff?("A")`), all five triggers, common events, movement types and move routes.
+- **Event commands**: text, choices, number input, branches, loops, labels, switches, variables, self switches, transfers, event locations, map scrolling, move routes, tone, flash, shake, pictures, music and sounds, wait, scripts.
+- **Messages** in the window skin of the game, shown letter by letter, with the text codes of Essentials (`\PN`, `\v[1]`, `\c[2]`, `\b`, `\r`, `<ac>` ...).
+- **Event scripts**: a small Ruby interpreter runs the Ruby snippets of the events. The functions and objects of Essentials they call are written in GDScript: `pbSet`, `pbGet`, `pbReceiveItem`, `pbItemBall`, `pbAddPokemon`, `pbTrainerName`, `pbChangePlayer`, `setTempSwitchOn`, `rename_choice`, `get_self`, `$game_switches`, `$player`, `$bag`, `GameData::Item` and more. Script commands that follow each other are one script, as in Essentials.
+- Map connections, ledges, running with the Running Shoes, trainers that notice the player, location signs.
+- **Saving**: the menu button opens a small menu with *Save*. With a save game, the game asks *Continue / New Game* at the start.
+
+Not in the export yet: the battle system and the menus of Essentials (pause menu, bag, party, Pokédex, PC, Poké Mart, town map, title screen), field moves, minigames, animations and weather. Where a game needs one of them, it says so and goes on. A trainer battle counts as won, so the events after it run. A wild Pokémon is announced and nothing else happens. Where the player would choose a Pokémon, the first one is taken. Everything that is missing is also listed in the output of Godot.
+
+Also new in the exported files:
+
+- Common events are exported (`data/common_events.json`), and the sounds of the interface in `data/system.json`.
+- Tileset images are cut into blocks of 64 rows that lie side by side. The outdoor tileset of Essentials is 16064 pixels tall. Godot could not show it, and the outdoor maps stayed black.
+- The player has no graphic until the intro chooses a character (`pbChangePlayer`), as in Essentials.
+
+Tested with the example game of Pokémon Essentials v21.1: the intro, the first maps, and every event of all 69 maps started once without a script error.
+
 For developers: the code for Pokémon Essentials is in the folder `PBS`. The few places outside of it are marked with the words `POKEMON ESSENTIALS ONLY`.
 
 ## Fixes

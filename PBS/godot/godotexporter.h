@@ -66,6 +66,7 @@ private:
     bool export_pbs();
     bool export_maps();
     bool write_system();
+    bool write_common_events();
     QString write_tileset(int tileset_id); //returns the res:// path, "" on failure
     QJsonObject write_autotile(QString name); //{ path, frames }, empty on failure
     bool write_map(int map_id, QJsonObject mapinfo);

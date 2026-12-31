@@ -85,7 +85,7 @@ Full editors for all RPG Maker XP database entries:
 
 ### Import & Export
 - **Import:** Decrypt and extract RGSSAD archives (the encrypted project format used by some RPG Maker XP distributions)
-- **Export:** Export the project as a playable [Godot Engine](https://godotengine.org/) 4.7 project, including the PBS data (PBS Editor → Godot Export)
+- **Godot Export:** Turn a Pokémon Essentials game into a [Godot Engine](https://godotengine.org/) 4.7 project that runs its maps and events, with an engine in GDScript (PBS Editor → Godot Export)
 - **Web Export:** Play Pokémon Essentials games in the browser with the Essentials Web engine, as a folder or a ZIP for itch.io, with a local test server and live reload (PBS Editor → Web Export)
 
 The PBS Editor is in the *Editors* menu only if the open project is one of Pokémon Essentials (a `PBS` folder or compiled PBS data in `Data`).
@@ -375,15 +375,16 @@ Some distributed RPG Maker XP projects ship as a single `.rgssad` encrypted arch
 
 ### Godot Engine Export
 
-**PBS Editor → Godot Export** creates or updates a [Godot Engine](https://godotengine.org/) 4.7 project (code in `PBS/godot/`):
+**PBS Editor → Godot Export** turns a Pokémon Essentials game into a [Godot Engine](https://godotengine.org/) 4.7 project that runs: open the folder in Godot, press F5, and the game starts with its intro (code in `PBS/godot/`). Like the web export it is only there for projects of Pokémon Essentials.
 
-- Maps as scenes with three `TileMapLayer`s, one `TileSet` per tileset (animated autotiles, priorities y-sorted with the characters, custom data `passage`, `priority`, `terrain_tag`)
-- Events with all pages and command lists as JSON, a preview graphic in the editor
-- All PBS files as JSON (`data/pbs/`), accessible through the `PBS` autoload (species, moves, items, trainers, encounters, map connections, metadata)
-- A playable base in GDScript: walking on the grid, player graphic from `metadata.txt`, connected maps from `map_connections.txt`, doors ("Transfer Player"), wild encounters from `encounters.txt`, location signs from `map_metadata.txt`, map music
+- Maps as scenes with three `TileMapLayer`s, one `TileSet` per tileset (animated autotiles, priorities y-sorted with the characters, custom data `passage`, `priority`, `terrain_tag`), events with a preview graphic in the editor
+- Events, common events and all PBS files as JSON (`data/`), the PBS data accessible through the `PBS` autoload
+- An engine in GDScript (`yarxp/` in the exported project), modelled on RPG Maker XP and Essentials: 40 game ticks per second, event pages with all five triggers, the event commands (text, choices, branches, loops, switches, variables, transfers, move routes, tone, flash, shake, pictures, sound, common events, scripts), the message window of Essentials with its text codes, map connections, ledges, trainers that notice the player
+- The Ruby snippets in events are run by a small Ruby interpreter; the functions and objects of Essentials they call (`pbSet`, `pbReceiveItem`, `pbTrainerName`, `$game_switches`, `$player`, `$bag`, `get_self` …) are written in GDScript
+- Saving and continuing (a small menu on the menu button)
 - Graphics, fonts and audio are copied (only changed files; MIDI is skipped)
 
-Event commands are not interpreted yet; `Game.event_triggered` gives you the page to run your own interpreter. See `yarxp/README.md` in the exported project.
+Not in the export yet: the battle system and the menus of Essentials (pause menu, bag, party, Pokédex, PC, Poké Mart, town map, title screen), field moves, minigames, animations and weather. Where a game needs them, it says so in a message and goes on: a trainer battle counts as won, so the events after it run. See `yarxp/README.md` in the exported project.
 
 ### Web Export (Essentials Web)
 
