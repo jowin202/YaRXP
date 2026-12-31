@@ -21,6 +21,7 @@ WeatherDialog::WeatherDialog(QJsonArray parameters, QWidget *parent) :
         this->ui->radio_snow->setChecked(true);
     else
     {
+        //## POKEMON ESSENTIALS ONLY: the names of its types 4-8, shown only if the command has one
         static const QStringList essentials = { "Blizzard", "Sandstorm", "Heavy Rain", "Sun", "Fog" };
         this->other_type = parameters.at(0).toInt();
         int i = this->other_type - 4;

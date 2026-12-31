@@ -25,6 +25,8 @@
 #include "events/eventcommanddialog.h"
 #include "events/eventdslserializer.h"
 #include "dialogs/mappropertiesdialog.h"
+#include "dialogs/mapsizedialog.h"
+#include "ui_mapsizedialog.h"
 #include "dialogs/searcheventdialog.h"
 #include "ui_searcheventdialog.h"
 #include "dialogs/jsondialog.h"
@@ -126,6 +128,15 @@ int main(int argc, char **argv)
     MapPropertiesDialog *props = new MapPropertiesDialog(&w.db, &mic, MAP);
     shot(props, "map_properties");
     props->close();
+
+    // ---- map size ----------------------------------------------------------
+    {
+        MapSizeDialog size_dialog(MAP, mic.get_name(MAP), mc->current_map()->object(), w.db.get_map_references(MAP), view->map_image(1024));
+        size_dialog.ui->spin_left->setValue(3);
+        size_dialog.ui->spin_top->setValue(2);
+        shot(&size_dialog, "map_size");
+        size_dialog.close();
+    }
 
     // ---- event dialog ------------------------------------------------------
     EventDialog *evd = new EventDialog(mc, best_event);

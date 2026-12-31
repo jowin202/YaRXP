@@ -48,7 +48,7 @@ make                                # builds yarxp_manual.pdf (requires latexmk)
 - Multiple editing modes: pen (draw), selection (copy/paste/delete), and event placement
 - Tileset viewer with multi-tile selection support
 - Autotile support with automatic border calculation
-- Map manipulation tools: shift, extend, and crop
+- Map manipulation tools: shift, and a size dialog that adds or removes tiles at every side and moves teleports, the starting position and other stored positions along
 - Undo/redo support for all map operations
 - Zoom in/out for detailed editing
 
@@ -87,6 +87,8 @@ Full editors for all RPG Maker XP database entries:
 - **Import:** Decrypt and extract RGSSAD archives (the encrypted project format used by some RPG Maker XP distributions)
 - **Export:** Export the project as a playable [Godot Engine](https://godotengine.org/) 4.7 project, including the PBS data (PBS Editor → Godot Export)
 - **Web Export:** Play Pokémon Essentials games in the browser with the Essentials Web engine, as a folder or a ZIP for itch.io, with a local test server and live reload (PBS Editor → Web Export)
+
+The PBS Editor is in the *Editors* menu only if the open project is one of Pokémon Essentials (a `PBS` folder or compiled PBS data in `Data`).
 
 ---
 
@@ -416,7 +418,7 @@ Contributions are welcome. Please open an issue or pull request on [GitHub](http
 When contributing code, please follow the existing conventions:
 - Snake_case for method names
 - Qt signal/slot architecture for cross-component communication
-- Keep the PBS directory structure separate from the main editor code
+- Keep the PBS directory structure separate from the main editor code. Pokémon Essentials is not a part of RPG Maker XP: the few places outside of the `PBS` folder that belong to it are marked with the words `POKEMON ESSENTIALS ONLY`, and they do nothing in a project without it
 
 ---
 

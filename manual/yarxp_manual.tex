@@ -315,14 +315,45 @@ Use the slider below the map view or \key{Ctrl}+mouse wheel to zoom in and out.
 \toprule
 Command & Shortcut & Function \\
 \midrule
-Shift Left/Right/Up/Down & \key{Ctrl+Shift+Arrow} & Moves all tiles and events by one tile (the map size stays the same). \\
-Extend Left/Right/Up/Down & \key{Ctrl+Alt+Arrow} & Adds one row/column on that side. Extending left/up moves the content (incl.\ events) accordingly. \\
-Crop Left/Right/Up/Down & \key{Ctrl+Alt+Shift+Arrow} & Asks how many rows/columns (up to 20) are removed on that side. \\
+Change Size\dots & & Adds or removes columns and rows at every side of the map, see below. \\
+Shift Left/Right/Up/Down & \key{Ctrl+Shift+Arrow} & Moves all tiles and events by one tile (the map size stays the same). What leaves the map on one side comes back on the other side. \\
 Map JSON Import/Export & toolbar \texttt{\{\}} & Opens the AI dialog (Section~\ref{sec:ai}). \\
 \bottomrule
 \end{tabularx}
 
 All these operations can be undone with \key{Ctrl+Z}.
+
+\subsubsection*{Change Size}
+
+\shot[0.75\textwidth]{map_size}{Change Size: three columns are added at the left and two rows at the top.}
+
+Enter for each side how many tiles are added. A negative number removes tiles. The preview
+shows new tiles in green and removed tiles in red. An event on a removed tile is deleted.
+
+Tiles at the left or at the top give everything on the map new coordinates. Positions on the
+map are stored in other places too, and they would point to other tiles than before. The
+dialog lists them with their old and their new value:
+\begin{itemize}
+  \item the starting position of the party,
+  \item \ui{Transfer Player} to this map, in the events of all maps, in common events and
+        in battle events,
+  \item \ui{Set Event Location} in the events of this map.
+\end{itemize}
+They move with the map, so a teleport still leads to the same tile. This is a choice: switch
+off the check box of a group, or the one above the list for all of them, and these positions
+stay as they are.
+
+A position on a removed tile is shown in red: it points outside of the map afterwards.
+Positions that come from variables or from scripts are not found.
+
+\key{Ctrl+Z} takes back the new size together with the moved positions. Event windows and the
+database have to be closed before the size is changed: they work on a copy and would write
+back the old positions.
+
+Only in projects of Pokémon Essentials: the list also has the map connections,
+\texttt{Home}, \texttt{HealingSpot} and the fly targets of the town map from the PBS files.
+These files are written when the project is saved, like all other data. The PBS editor has
+to be closed too.
 
 \subsection{Saving a map as image}
 
@@ -787,8 +818,6 @@ Shortcut & Function \\
 \key{Ctrl+X} / \key{C} / \key{V} & Cut / copy / paste (selection or event) \\
 \key{Del}, \key{Backspace} & Delete selection or event \\
 \key{Ctrl+Shift+Arrow} & Shift map \\
-\key{Ctrl+Alt+Arrow} & Extend map \\
-\key{Ctrl+Alt+Shift+Arrow} & Crop map \\
 \multicolumn{2}{@{}l}{\textbf{Event mode}} \\
 \key{Enter} / \key{Return} & New event / edit event on the marked tile \\
 \key{F12} & Follow teleport \\

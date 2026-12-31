@@ -76,6 +76,7 @@ private:
                                    "Through ON", "Through OFF", "Always on Top ON", "Always on Top OFF", "Graphic: ",
                                    "Change Opacity: ", "Change Blending: ", "SE: ", "Script: " };
 
+    //## POKEMON ESSENTIALS ONLY: the names of the types 4-8. RPG Maker XP itself has only 0-3
     QStringList text_weather = { "None", "Rain", "Storm", "Snow",
                                  "Blizzard", "Sandstorm", "Heavy Rain", "Sun", "Fog" }; //4-8: Pokémon Essentials
     QStringList text_basic_actions = { "Attack", "Defend", "Escape", "Do Nothing" };

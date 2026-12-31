@@ -529,6 +529,59 @@ void RPGMapController::set_size(int xtiles, int ytiles)
     this->doc->setObject(obj);
 }
 
+void RPGMapController::resize(int left, int top, int right, int bottom)
+{
+    if (doc == 0) return;
+    QJsonObject obj = this->doc->object();
+    QJsonObject data_obj = obj.value("@data").toObject();
+    const int width = obj.value("@width").toInt();
+    const int height = obj.value("@height").toInt();
+    const int new_width = width + left + right;
+    const int new_height = height + top + bottom;
+    if (width <= 0 || height <= 0 || new_width <= 0 || new_height <= 0) return;
+
+    //one pass over the data, new tiles are empty
+    const int layers = data_obj.contains("z") ? data_obj.value("z").toInt() : 3;
+    const QJsonArray old_values = data_obj.take("values").toArray();
+    QJsonArray values;
+    for (int layer = 0; layer < layers; layer++)
+        for (int y = 0; y < new_height; y++)
+            for (int x = 0; x < new_width; x++)
+            {
+                const int old_x = x - left;
+                const int old_y = y - top;
+                const bool inside = old_x >= 0 && old_y >= 0 && old_x < width && old_y < height;
+                values.append(inside ? old_values.at(old_x + old_y * width + layer * width * height).toInt() : 0);
+            }
+
+    QJsonObject events = obj.value("@events").toObject();
+    const QStringList keys = events.keys();
+    for (const QString &key : keys)
+    {
+        if (!events.value(key).isObject()) continue;
+        QJsonObject event = events.value(key).toObject();
+        const int x = event.value("@x").toInt() + left;
+        const int y = event.value("@y").toInt() + top;
+        if (x < 0 || y < 0 || x >= new_width || y >= new_height)
+        {
+            events.remove(key);
+            continue;
+        }
+        event.insert("@x", x);
+        event.insert("@y", y);
+        events.insert(key, event);
+    }
+
+    data_obj.insert("values", values);
+    data_obj.insert("x", new_width);
+    data_obj.insert("y", new_height);
+    obj.insert("@data", data_obj);
+    obj.insert("@events", events);
+    obj.insert("@width", new_width);
+    obj.insert("@height", new_height);
+    this->doc->setObject(obj);
+}
+
 int RPGMapController::get_height()
 {
     return this->get_jsonvalue("@height").toInt();

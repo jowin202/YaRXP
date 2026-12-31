@@ -37,6 +37,7 @@ private slots:
 private:
     Ui::WeatherDialog *ui;
     //a weather type beyond RMXP's four (Pokémon Essentials: 4-8), kept on OK
+    //## POKEMON ESSENTIALS ONLY: its names for these types. Unused in any other project
     QRadioButton *radio_other = nullptr;
     int other_type = 0;
 };

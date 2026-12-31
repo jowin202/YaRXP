@@ -18,6 +18,7 @@
 
 #include "factory.h"
 #include "tilesetmapping.h"
+#include "mapmove.h"
 
 class RPGEditorController;
 class RPGMapController;
@@ -60,6 +61,23 @@ public:
     //written or nothing (throws RXException). Copies of the old files go to backup_dir (if given)
     void apply_tileset_image(const QString &image_path, const QImage &image, const TilesetMapping &mapping,
                              const QList<int> &tilesets, const QString &backup_dir);
+
+    //a map gets columns or rows at its left or top side (MapSizeDialog): positions on it are stored
+    //in other places too
+    //all of them
+    QList<MapReference> get_map_references(int map_id);
+    //moves them (kinds: MapReferences::Kind). skip_map: a map that has the moved positions already
+    void move_map_references(const MapMove &move, int kinds, int skip_map = 0);
+
+    //######################## POKEMON ESSENTIALS ONLY: begin ########################
+    //Pokemon Essentials is not a part of RPG Maker XP. In a project without it nothing of it
+    //is read, shown or written (search for POKEMON ESSENTIALS ONLY to find all places).
+    //a project of Pokemon Essentials: it has a PBS folder, or compiled PBS data (Data/*.dat)
+    bool is_essentials_project() const;
+    //the two functions above include the positions in its PBS files. A move does not write
+    //these files: they follow when the project is saved, like the data. Until then:
+    bool has_unsaved_pbs_moves() const { return !this->pbs_moves.isEmpty(); }
+    //######################## POKEMON ESSENTIALS ONLY: end ##########################
 
     //mapinfo changeable
     QJsonDocument *get_mapinfos() { return &this->mapinfo_file; }
@@ -205,6 +223,9 @@ private:
     QByteArray state_hash() const;
     QByteArray saved_hash; //state after load/save
     QMap<int,QJsonDocument*> map_files;
+    //## POKEMON ESSENTIALS ONLY: the moves its PBS files do not have yet, with their kinds.
+    //## Always empty in any other project
+    QList<QPair<MapMove,int>> pbs_moves;
 
 
 

@@ -75,6 +75,9 @@ public:
 
     void shift_map(int xtiles, int ytiles);
     void set_size(int xtiles, int ytiles);
+    //columns and rows are added (negative: removed) at the four sides. Tiles and events keep
+    //their place in the map, an event on a removed tile is removed too
+    void resize(int left, int top, int right, int bottom);
 
 
     int get_height();

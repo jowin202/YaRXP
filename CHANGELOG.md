@@ -26,7 +26,37 @@ Only PNG images in the project folder can be edited.
 
 ## Map editor
 
+### Change Size
+
+*Map → Change Size...* replaces the eight menu entries *Extend* and *Crop*. One dialog adds or removes columns and rows at all four sides, with a preview of the new map.
+
+Columns at the left or rows at the top give everything on the map new coordinates. Before, only the events of the map moved, and every teleport to the map led to another tile. Now the dialog lists the positions on this map that are stored in other places, with their old and new value, and moves them along:
+
+- the starting position of the party
+- *Transfer Player* to this map, in the events of all maps, in common events and in battle events
+- *Set Event Location* in the events of this map
+
+Moving them is a choice. Each group has a check box, and one box switches all of them off: then only the map changes.
+
+- A position on a removed tile is shown in red. It points outside of the map afterwards. The dialog also says how many events are deleted with their tiles.
+- Undo takes back the new size together with the moved positions, also after the project was saved. The undo steps of other maps keep the moved positions.
+- Event windows and the database have to be closed before: they work on a copy and would write back the old positions.
+- Not found: positions that come from variables or from scripts.
+- The shortcuts of *Extend* and *Crop* are gone with their entries. *Shift* is unchanged.
+
+Only in projects of Pokémon Essentials, the list also has the map connections (`PBS/map_connections.txt` and `Data/map_connections.dat`), `Home` and `HealingSpot` (`metadata.txt`, `map_metadata.txt`) and the fly targets of `town_map.txt`. In these files only the numbers are replaced, comments and layout stay. They are written when the project is saved, like all other data. The PBS editor has to be closed before, and it asks to save first when a move is not written yet.
+
+### Flood fill
+
 Flood fill has a button in the toolbar, between the pen and the selection, with its own icon. Before, it was only in the *Draw* menu.
+
+## Pokémon Essentials
+
+Pokémon Essentials is not a part of RPG Maker XP. *Editors → PBS Editor* is in the menu only if the open project is one of Pokémon Essentials: it has a `PBS` folder or compiled PBS data (`Data/*.dat`). In any other project nothing of it is shown, read or written.
+
+The Godot export is a tool of the PBS editor, so it is hidden with it in other projects.
+
+For developers: the code for Pokémon Essentials is in the folder `PBS`. The few places outside of it are marked with the words `POKEMON ESSENTIALS ONLY`.
 
 ## Fixes
 

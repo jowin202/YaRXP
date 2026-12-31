@@ -1,14 +1,17 @@
 #include "rpgdb.h"
 
 #include <QCryptographicHash>
+#include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
 #include "parser.h"
 #include "writer.h"
 #include "rpgeditorcontroller.h"
+#include "rpgmapinfocontroller.h"
 #include "factory.h"
 #include "fileopener.h"
 #include "rxexception.h"
+#include "PBS/essentialsmapfiles.h" //## POKEMON ESSENTIALS ONLY
 
 RPGDB::RPGDB(QObject *parent)
     : QObject(parent)
@@ -168,6 +171,19 @@ void RPGDB::save_project()
     for (auto it = map_files.constBegin(); it != map_files.constEnd(); ++it)
         write(it.value(), data_file_path(this->data_dir, map_file_name(it.key())));
 
+    //######################## POKEMON ESSENTIALS ONLY: begin ########################
+    //its PBS files get the positions of the maps whose size was changed. In any other project
+    //pbs_moves is empty
+    if (!this->pbs_moves.isEmpty())
+    {
+        EssentialsMapFiles files(this->project_dir, this->data_dir);
+        for (const QPair<MapMove,int> &move : this->pbs_moves)
+            files.move(move.first, move.second);
+        files.save();
+        this->pbs_moves.clear();
+    }
+    //######################## POKEMON ESSENTIALS ONLY: end ##########################
+
     this->saved_hash = this->state_hash();
 }
 
@@ -182,6 +198,9 @@ QByteArray RPGDB::state_hash() const
         hash.addData(QByteArray::number(it.key()));
         hash.addData(it.value()->toJson(QJsonDocument::Compact));
     }
+    //## POKEMON ESSENTIALS ONLY: PBS files that are not written yet are unsaved changes too
+    for (const QPair<MapMove,int> &move : this->pbs_moves)
+        hash.addData(QJsonDocument(move.first.to_json()).toJson(QJsonDocument::Compact) + QByteArray::number(move.second));
     return hash.result();
 }
 
@@ -211,6 +230,7 @@ void RPGDB::close_project()
     for (QJsonDocument *doc : this->files)
         *doc = QJsonDocument();
     this->mapinfo_file = QJsonDocument();
+    this->pbs_moves.clear(); //## POKEMON ESSENTIALS ONLY
     this->saved_hash.clear();
     for (QString *dir : {&project_dir, &data_dir, &audio_dir, &bgm_dir, &bgs_dir, &me_dir, &se_dir, &graphics_dir,
                          &tileset_dir, &autotiles_dir, &character_dir, &battler_dir, &battleback_dir, &animations_dir,
@@ -380,6 +400,83 @@ void RPGDB::apply_tileset_image(const QString &image_path, const QImage &image, 
     }
 
     emit tileset_image_changed(tilesets, mapping);
+}
+
+//######################## POKEMON ESSENTIALS ONLY: begin ########################
+bool RPGDB::is_essentials_project() const
+{
+    if (this->project_dir.isEmpty()) return false;
+    if (!FileOpener(this->project_dir, "PBS").get_existing_directory().isEmpty()) return true;
+    //a game without its PBS folder: RPG Maker XP itself has only .rxdata files there
+    return !this->data_dir.isEmpty() && !QDir(this->data_dir).entryList({"*.dat"}, QDir::Files).isEmpty();
+}
+//######################## POKEMON ESSENTIALS ONLY: end ##########################
+
+QList<MapReference> RPGDB::get_map_references(int map_id)
+{
+    RPGMapInfoController mic(this);
+    auto number = [](int id) { return QString("%1").arg(id, 3, 10, QChar('0')); };
+    QList<MapReference> result;
+    auto add = [&](const MapReferences::Place &place, const QString &where) {
+        MapReference reference;
+        reference.kind = place.kind;
+        reference.what = place.what;
+        reference.pos = place.pos;
+        reference.where = where;
+        result.append(reference);
+    };
+
+    for (const MapReferences::Place &place : MapReferences::find_in_system(this->system_file.object(), map_id))
+        add(place, "System");
+    for (auto it = this->map_files.constBegin(); it != this->map_files.constEnd(); ++it)
+        for (const MapReferences::Place &place : MapReferences::find_in_map(it.value()->object(), it.key(), map_id))
+            add(place, QString("Map %1: %2, event %3 (%4), page %5, line %6").arg(number(it.key()), mic.get_name(it.key()),
+                                                                               number(place.id), place.name)
+                                                                          .arg(place.page).arg(place.line));
+    for (const MapReferences::Place &place : MapReferences::find_in_common_events(this->common_event_file.array(), map_id))
+        add(place, QString("Common event %1 (%2), line %3").arg(number(place.id), place.name).arg(place.line));
+    for (const MapReferences::Place &place : MapReferences::find_in_troops(this->troop_file.array(), map_id))
+        add(place, QString("Troop %1 (%2), battle event page %3, line %4").arg(number(place.id), place.name).arg(place.page).arg(place.line));
+
+    //######################## POKEMON ESSENTIALS ONLY: begin ########################
+    //the positions in its PBS files, as they will be: with the moves that are not written yet
+    if (this->is_essentials_project())
+    {
+        EssentialsMapFiles files(this->project_dir, this->data_dir);
+        for (const QPair<MapMove,int> &move : this->pbs_moves)
+            files.move(move.first, move.second);
+        result.append(files.references(map_id, [&](int id) { return mic.get_name(id); }));
+    }
+    //######################## POKEMON ESSENTIALS ONLY: end ##########################
+    return result;
+}
+
+void RPGDB::move_map_references(const MapMove &move, int kinds, int skip_map)
+{
+    if (!move.moves() || kinds == 0) return;
+    this->system_file.setObject(MapReferences::system(this->system_file.object(), move, kinds));
+    this->common_event_file.setArray(MapReferences::common_events(this->common_event_file.array(), move, kinds));
+    this->troop_file.setArray(MapReferences::troops(this->troop_file.array(), move, kinds));
+    for (auto it = this->map_files.constBegin(); it != this->map_files.constEnd(); ++it)
+    {
+        if (it.key() == skip_map) continue;
+        const QJsonObject old_map = it.value()->object();
+        const QJsonObject new_map = MapReferences::map(old_map, it.key(), move, kinds);
+        if (new_map != old_map)
+            it.value()->setObject(new_map);
+    }
+
+    //######################## POKEMON ESSENTIALS ONLY: begin ########################
+    //its PBS files are not a part of the data in memory: the move is remembered, and
+    //save_project() writes them. Nothing is remembered in any other project
+    const int pbs_kinds = kinds & MapReferences::PBS;
+    if (pbs_kinds == 0 || !this->is_essentials_project()) return;
+    //the move back of a move that is not written yet: the files are right as they are
+    if (!this->pbs_moves.isEmpty() && this->pbs_moves.last().second == pbs_kinds && this->pbs_moves.last().first == move.inverse())
+        this->pbs_moves.removeLast();
+    else
+        this->pbs_moves.append(qMakePair(move, pbs_kinds));
+    //######################## POKEMON ESSENTIALS ONLY: end ##########################
 }
 
 QJsonArray RPGDB::get_switch_names()

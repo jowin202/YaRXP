@@ -8,9 +8,11 @@
 
 #include "export/aiexporter.h"
 
-#include "PBS/pbseditor.h"
+#include "PBS/pbseditor.h" //## POKEMON ESSENTIALS ONLY
 #include "dialogs/searcheventdialog.h"
 #include "dialogs/jsondialog.h"
+#include "dialogs/mapsizedialog.h"
+#include "RXIO2/rpgmapinfocontroller.h"
 #include "RXIO2/rxexception.h"
 
 
@@ -106,6 +108,8 @@ MainWindow::MainWindow(QWidget *parent)
     //Must be here as columns are set in QtCreator->MainWindow file.
     this->ui->map_tree_widget->hideColumn(1);
     this->ui->map_tree_widget->hideColumn(2);
+
+    this->update_essentials_actions(); //## POKEMON ESSENTIALS ONLY
 }
 
 MainWindow::~MainWindow()
@@ -137,6 +141,7 @@ void MainWindow::open_project(QString project_path)
     }
 
     this->update_window_title();
+    this->update_essentials_actions(); //## POKEMON ESSENTIALS ONLY
     this->ui->map_tree_widget->list_maps();
 }
 
@@ -258,6 +263,7 @@ void MainWindow::on_actionClose_Project_triggered()
     this->db.close_project(); //drops all data of the project
     this->ui->statusbar->clearMessage();
     this->update_window_title();
+    this->update_essentials_actions(); //## POKEMON ESSENTIALS ONLY
 }
 
 void MainWindow::on_actionOpen_triggered()
@@ -648,64 +654,37 @@ void MainWindow::on_actionShift_left_triggered()
     this->ui->mapView->shift(MapView::LEFT, 1);
 }
 
-void MainWindow::on_actionExtend_Left_triggered()
+void MainWindow::on_actionChange_Map_Size_triggered()
 {
-    this->ui->mapView->extend(MapView::LEFT, 1);
-}
+    RPGMapController *mc = this->ui->mapView->get_mc();
+    if (!mc->current_map_is_valid()) return;
 
-void MainWindow::on_actionExtend_Right_triggered()
-{
-    this->ui->mapView->extend(MapView::RIGHT, 1);
-}
+    //windows that work on a copy would write the old positions back when they are confirmed
+    QStringList open;
+    const QWidgetList windows = QApplication::topLevelWidgets();
+    for (QWidget *window : windows)
+    {
+        bool has_copy = window->inherits("EventDialog") || window->inherits("DataEditor");
+        //## POKEMON ESSENTIALS ONLY: its windows hold the positions of the PBS files
+        has_copy = has_copy || window->inherits("PBSEditor") || window->inherits("MapConnectionDialog");
+        if (window->isVisible() && has_copy)
+            open.append(window->windowTitle());
+    }
+    if (!open.isEmpty())
+    {
+        QMessageBox::information(this, "Change Map Size", "A new map size can give events, teleports and other positions new coordinates. "
+                                 "Close these windows first, they would write back the old ones:\n\n" + open.join("\n"));
+        return;
+    }
 
-void MainWindow::on_actionExtend_Up_triggered()
-{
-    this->ui->mapView->extend(MapView::UP, 1);
-}
+    this->ui->mapView->commit_selection(); //lifted tiles are not in the map data otherwise
+    const int id = mc->get_current_map_id();
+    MapSizeDialog dialog(id, RPGMapInfoController(&this->db).get_name(id), mc->current_map()->object(),
+                         this->db.get_map_references(id), this->ui->mapView->map_image(1024), this);
+    if (dialog.exec() != QDialog::Accepted) return;
 
-void MainWindow::on_actionExtend_Down_triggered()
-{
-    this->ui->mapView->extend(MapView::DOWN, 1);
-}
-
-void MainWindow::on_actionCrop_Left_triggered()
-{
-    bool ok;
-    int max = this->ui->mapView->get_mc()->get_width() - 1;
-    if (max < 1) return;
-    int val = QInputDialog::getInt(this, "Crop Left", "How many tiles should be cropped?", 1, 1, qMin(20, max), 1, &ok);
-    if (ok)
-        this->ui->mapView->crop(MapView::LEFT, val);
-}
-
-void MainWindow::on_actionCrop_Right_triggered()
-{
-    bool ok;
-    int max = this->ui->mapView->get_mc()->get_width() - 1;
-    if (max < 1) return;
-    int val = QInputDialog::getInt(this, "Crop Right", "How many tiles should be cropped?", 1, 1, qMin(20, max), 1, &ok);
-    if (ok)
-        this->ui->mapView->crop(MapView::RIGHT, val);
-}
-
-void MainWindow::on_actionCrop_Up_triggered()
-{
-    bool ok;
-    int max = this->ui->mapView->get_mc()->get_height() - 1;
-    if (max < 1) return;
-    int val = QInputDialog::getInt(this, "Crop Up", "How many tiles should be cropped?", 1, 1, qMin(20, max), 1, &ok);
-    if (ok)
-        this->ui->mapView->crop(MapView::UP, val);
-}
-
-void MainWindow::on_actionCrop_Down_triggered()
-{
-    bool ok;
-    int max = this->ui->mapView->get_mc()->get_height() - 1;
-    if (max < 1) return;
-    int val = QInputDialog::getInt(this, "Crop Down", "How many tiles should be cropped?", 1, 1, qMin(20, max), 1, &ok);
-    if (ok)
-        this->ui->mapView->crop(MapView::DOWN, val);
+    if (this->json_dialog) this->json_dialog->close(); //its text is the map with the old size
+    this->ui->mapView->resize_map(dialog.move(), dialog.kinds());
 }
 
 void MainWindow::on_actionOpen_Project_Folder_triggered()
@@ -825,8 +804,25 @@ void MainWindow::on_actionUndo_triggered()
 }
 
 
+//######################## POKEMON ESSENTIALS ONLY: begin ########################
+//Pokemon Essentials is not a part of RPG Maker XP: the PBS editor is in the menu only if the
+//open project is one of Pokemon Essentials
+void MainWindow::update_essentials_actions()
+{
+    this->ui->actionPBS_Editor->setVisible(this->db.is_essentials_project());
+}
+
 void MainWindow::on_actionPBS_Editor_triggered()
 {
+    //the PBS editor reads the files: they have to be up to date
+    if (this->db.has_unsaved_pbs_moves())
+    {
+        if (QMessageBox::question(this, "PBS Editor", "The size of a map was changed. The positions in the PBS files follow when the project is saved.\n\n"
+                                  "Save the project now?", QMessageBox::Save | QMessageBox::Cancel, QMessageBox::Save) != QMessageBox::Save)
+            return;
+        if (!this->save_project())
+            return;
+    }
     if (this->pbs_editor)
     {
         this->pbs_editor->show();
@@ -837,6 +833,7 @@ void MainWindow::on_actionPBS_Editor_triggered()
     this->pbs_editor = new PBSEditor(&this->db);
     this->pbs_editor->show();
 }
+//######################## POKEMON ESSENTIALS ONLY: end ##########################
 
 
 void MainWindow::on_actionSave_Map_Pic_triggered()

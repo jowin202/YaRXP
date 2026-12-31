@@ -95,7 +95,7 @@ void MapView::tileset_image_changed(const QList<int> &tilesets, const TilesetMap
     if (!mapping.is_identity())
     {
         //an undo step can have another tileset than the map has now
-        this->undo.transform([&](const QJsonObject &map) {
+        this->undo.transform([&](int, const QJsonObject &map) {
             return tilesets.contains(map.value("@tileset_id").toInt()) ? mapping.map(map) : map; });
 
         if (is_current)
@@ -137,6 +137,59 @@ void MapView::tileset_image_changed(const QList<int> &tilesets, const TilesetMap
         mc.setMap(mc.get_current_map_id()); //loads the images
         this->scene()->update();
     }
+}
+
+void MapView::resize_map(const MapMove &move, int kinds)
+{
+    if (!mc.current_map_is_valid() || this->db == nullptr || move.map_id != mc.get_current_map_id()) return;
+    if (move.old_width != mc.get_width() || move.old_height != mc.get_height()) return;
+    if (move.width <= 0 || move.height <= 0 || (!move.moves() && !move.changes_size())) return;
+    this->commit_selection(); //the tiles of a floating selection would be lost
+
+    this->undo.push(move.map_id, mc.current_map()->object());
+    this->mc.resize(move.dx, move.dy, move.width - move.old_width - move.dx, move.height - move.old_height - move.dy);
+    if (kinds != 0 && move.moves())
+    {
+        this->move_references(move, kinds, 0);
+        this->undo.set_also_changed(move.map_id, QJsonObject({{"move", move.to_json()}, {"kinds", kinds}}));
+    }
+    //the marked tile (events) stays on its event
+    if (move.inside(move.moved(this->opt.marked_tile)))
+        this->opt.marked_tile = move.moved(this->opt.marked_tile);
+    this->redraw();
+}
+
+void MapView::move_references(const MapMove &move, int kinds, int skip_map)
+{
+    this->db->move_map_references(move, kinds, skip_map);
+    //an older state of another map would bring the old positions back. The steps of the map
+    //itself are states with its old size: they keep its old positions
+    this->undo.transform([&](int map_id, const QJsonObject &map) {
+        return map_id == move.map_id ? map : MapReferences::map(map, map_id, move, kinds); });
+    this->scene()->update(); //the starting position
+}
+
+QImage MapView::map_image(int max_size)
+{
+    if (!mc.current_map_is_valid() || max_size <= 0) return QImage();
+    const QRectF rect(0, 0, 32 * mc.get_width(), 32 * mc.get_height());
+    const QSize size = rect.size().toSize().scaled(max_size, max_size, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    QImage image(size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    //all layers in full color, without the grid of the event mode and without the brush
+    const int layer = this->opt.layer;
+    const int mode = this->opt.mode;
+    const bool brush_visible = this->rectangle != 0 && this->rectangle->isVisible();
+    this->opt.layer = 2;
+    this->opt.mode = PEN;
+    if (this->rectangle != 0) this->rectangle->setVisible(false);
+    this->scene()->render(&painter, QRectF(QPointF(0, 0), QSizeF(size)), rect);
+    if (this->rectangle != 0) this->rectangle->setVisible(brush_visible);
+    this->opt.layer = layer;
+    this->opt.mode = mode;
+    return image;
 }
 
 void MapView::set_mode(int mode)

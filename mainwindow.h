@@ -19,7 +19,7 @@
 #include "RXIO2/rpgdb.h"
 
 class JsonDialog;
-class PBSEditor;
+class PBSEditor; //## POKEMON ESSENTIALS ONLY
 
 
 
@@ -95,14 +95,7 @@ private slots:
     void on_actionShift_Down_triggered();
     void on_actionShift_right_triggered();
     void on_actionShift_left_triggered();
-    void on_actionExtend_Left_triggered();
-    void on_actionExtend_Right_triggered();
-    void on_actionExtend_Up_triggered();
-    void on_actionExtend_Down_triggered();
-    void on_actionCrop_Left_triggered();
-    void on_actionCrop_Right_triggered();
-    void on_actionCrop_Up_triggered();
-    void on_actionCrop_Down_triggered();
+    void on_actionChange_Map_Size_triggered();
     void on_actionOpen_Project_Folder_triggered();
     void on_actionChange_Title_triggered();
 
@@ -114,7 +107,7 @@ private slots:
 
     void on_actionUndo_triggered();
 
-    void on_actionPBS_Editor_triggered();
+    void on_actionPBS_Editor_triggered(); //## POKEMON ESSENTIALS ONLY
 
     void on_actionSave_Map_Pic_triggered();
 
@@ -129,6 +122,8 @@ private:
     void close_project_windows(); //editors and dialogs of the open project
     bool extract_rgssad(QString archive, QString output_dir);
     void update_window_title();
+    //## POKEMON ESSENTIALS ONLY: shows the PBS editor in the menu only for a project of it
+    void update_essentials_actions();
 
     Ui::MainWindow *ui;
     QActionGroup *layergroup;
@@ -139,7 +134,7 @@ private:
 
     //only one instance, it keeps watching AI folders while the main window is used
     QPointer<JsonDialog> json_dialog;
-    QPointer<PBSEditor> pbs_editor;
+    QPointer<PBSEditor> pbs_editor; //## POKEMON ESSENTIALS ONLY
 
 
 };

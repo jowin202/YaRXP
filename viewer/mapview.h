@@ -83,31 +83,12 @@ public:
         else if (dir == UP || dir == DOWN) this->mc.shift_map(0,dir==UP ? -n : n);
         this->redraw();
     }
-    void extend(int dir,int n)
-    {
-        if (!mc.current_map_is_valid()) return;
-        this->commit_selection(); //the tiles of a floating selection would be lost
-        this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
-        if (dir == RIGHT) this->mc.set_size(this->mc.get_width()+n,this->mc.get_height());
-        else if (dir == DOWN) this->mc.set_size(this->mc.get_width(),this->mc.get_height()+n);
-        else if (dir == LEFT) {this->mc.set_size(this->mc.get_width()+n,this->mc.get_height()); this->mc.shift_map(n,0);}
-        else if (dir == UP) {this->mc.set_size(this->mc.get_width(),this->mc.get_height()+n); this->mc.shift_map(0,n);}
-        this->redraw();
-    }
-    void crop(int dir, int n)
-    {
-        if (!mc.current_map_is_valid()) return;
-        this->commit_selection(); //the tiles of a floating selection would be lost
-        //at least one row/column has to remain
-        if ((dir == LEFT || dir == RIGHT) && n >= this->mc.get_width()) return;
-        if ((dir == UP || dir == DOWN) && n >= this->mc.get_height()) return;
-        this->undo.push(mc.get_current_map_id(),mc.current_map()->object());
-        if (dir == RIGHT) this->mc.set_size(this->mc.get_width()-n,this->mc.get_height());
-        else if (dir == DOWN) this->mc.set_size(this->mc.get_width(),this->mc.get_height()-n);
-        else if (dir == LEFT) {this->mc.shift_map(-n,0); this->mc.set_size(this->mc.get_width()-n,this->mc.get_height()); }
-        else if (dir == UP) {this->mc.shift_map(0,-n); this->mc.set_size(this->mc.get_width(),this->mc.get_height()-n);}
-        this->redraw();
-    }
+    //columns and rows are added or removed at the sides of the current map (MapSizeDialog).
+    //kinds (MapReferences::Kind): which positions on this map move with it in the rest of the
+    //project. One undo step, which takes these back too
+    void resize_map(const MapMove &move, int kinds);
+    //the current map with all layers, not bigger than max_size pixels
+    QImage map_image(int max_size);
 
 
 
@@ -125,6 +106,11 @@ public:
 
     //forget the current map (e.g. when it gets deleted or another project is opened)
     void close_map(bool clear_undo);
+private:
+    //positions on a map that got another size move in the data of the project and in the undo steps
+    //of the other maps. skip_map: this map has them already
+    void move_references(const MapMove &move, int kinds, int skip_map);
+public:
     //called before a map gets deleted
     void forget_map(int id)
     {
@@ -267,7 +253,8 @@ public slots:
     void do_undo()
     {
         if (!mc.current_map_is_valid()) return;
-        QJsonObject obj = undo.pop(mc.get_current_map_id());
+        QJsonObject also_changed;
+        QJsonObject obj = undo.pop(mc.get_current_map_id(), &also_changed);
         if (obj.isEmpty())
             return;
 
@@ -278,6 +265,11 @@ public slots:
         int old_width = mc.get_width();
         int old_height = mc.get_height();
         mc.current_map()->setObject(obj);
+        //the step gave the map another size and moved positions in the project: they go back.
+        //Not in this map, it is as it was
+        if (also_changed.contains("move"))
+            this->move_references(MapMove::from_json(also_changed.value("move").toObject()).inverse(),
+                                  also_changed.value("kinds").toInt(), mc.get_current_map_id());
         if (old_width != mc.get_width() || old_height != mc.get_height())
             this->redraw(); //tiles have to be recreated
         else

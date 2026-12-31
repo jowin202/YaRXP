@@ -182,20 +182,12 @@
     <property name="title">
      <string>Map</string>
     </property>
+    <addaction name="actionChange_Map_Size"/>
+    <addaction name="separator"/>
     <addaction name="actionShift_left"/>
     <addaction name="actionShift_right"/>
     <addaction name="actionshift_up"/>
     <addaction name="actionShift_Down"/>
-    <addaction name="separator"/>
-    <addaction name="actionExtend_Left"/>
-    <addaction name="actionExtend_Right"/>
-    <addaction name="actionExtend_Up"/>
-    <addaction name="actionExtend_Down"/>
-    <addaction name="separator"/>
-    <addaction name="actionCrop_Left"/>
-    <addaction name="actionCrop_Right"/>
-    <addaction name="actionCrop_Up"/>
-    <addaction name="actionCrop_Down"/>
     <addaction name="separator"/>
     <addaction name="actionMap_JSON"/>
    </widget>
@@ -612,6 +604,14 @@
     <string>Scripts</string>
    </property>
   </action>
+  <action name="actionChange_Map_Size">
+   <property name="text">
+    <string>Change Size...</string>
+   </property>
+   <property name="toolTip">
+    <string>Add or remove tiles at the sides of the map. Positions that are stored in other places can move with it.</string>
+   </property>
+  </action>
   <action name="actionShift_left">
    <property name="text">
     <string>Shift Left</string>
@@ -642,70 +642,6 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+Shift+Down</string>
-   </property>
-  </action>
-  <action name="actionExtend_Left">
-   <property name="text">
-    <string>Extend Left</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Left</string>
-   </property>
-  </action>
-  <action name="actionExtend_Right">
-   <property name="text">
-    <string>Extend Right</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Right</string>
-   </property>
-  </action>
-  <action name="actionExtend_Up">
-   <property name="text">
-    <string>Extend Up</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Up</string>
-   </property>
-  </action>
-  <action name="actionExtend_Down">
-   <property name="text">
-    <string>Extend Down</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Down</string>
-   </property>
-  </action>
-  <action name="actionCrop_Left">
-   <property name="text">
-    <string>Crop Left</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Shift+Right</string>
-   </property>
-  </action>
-  <action name="actionCrop_Right">
-   <property name="text">
-    <string>Crop Right</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Shift+Left</string>
-   </property>
-  </action>
-  <action name="actionCrop_Up">
-   <property name="text">
-    <string>Crop Up</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Shift+Down</string>
-   </property>
-  </action>
-  <action name="actionCrop_Down">
-   <property name="text">
-    <string>Crop Down</string>
-   </property>
-   <property name="shortcut">
-    <string>Ctrl+Alt+Shift+Up</string>
    </property>
   </action>
   <action name="actionExport_Map_Images">

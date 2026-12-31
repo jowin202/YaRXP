@@ -47,6 +47,7 @@ SOURCES += \
     PBS/editor/pbsschema.cpp \
     PBS/editor/pbswidgets.cpp \
     PBS/editor/settingseditor.cpp \
+    PBS/essentialsmapfiles.cpp \
     PBS/pbseditor.cpp \
     PBS/pbsfactory.cpp \
     PBS/trainers/trainereditor.cpp \
@@ -63,6 +64,7 @@ SOURCES += \
     RXIO2/rpgmapcontroller.cpp \
     RXIO2/rpgmapinfocontroller.cpp \
     RXIO2/rxexception.cpp \
+    RXIO2/mapmove.cpp \
     RXIO2/tilesetmapping.cpp \
     RXIO2/searchthread.cpp \
     RXIO2/writer.cpp \
@@ -72,6 +74,7 @@ SOURCES += \
     dialogs/imagedialog.cpp \
     dialogs/imagedisplaywidget.cpp \
     dialogs/jsondialog.cpp \
+    dialogs/mapsizedialog.cpp \
     dialogs/listdialog.cpp \
     dialogs/maplocationarea.cpp \
     dialogs/maplocationfinderdialog.cpp \
@@ -210,6 +213,7 @@ HEADERS += \
     PBS/editor/pbsschema.h \
     PBS/editor/pbswidgets.h \
     PBS/editor/settingseditor.h \
+    PBS/essentialsmapfiles.h \
     PBS/pbseditor.h \
     PBS/pbsfactory.h \
     PBS/trainers/trainereditor.h \
@@ -228,6 +232,7 @@ HEADERS += \
     RXIO2/rxexception.h \
     RXIO2/searchthread.h \
     RXIO2/writer.h \
+    RXIO2/mapmove.h \
     RXIO2/tilesetmapping.h \
     dialogs/audiodialog.h \
     dialogs/combodialog.h \
@@ -235,6 +240,7 @@ HEADERS += \
     dialogs/imagedialog.h \
     dialogs/imagedisplaywidget.h \
     dialogs/jsondialog.h \
+    dialogs/mapsizedialog.h \
     dialogs/listdialog.h \
     dialogs/maplocationarea.h \
     dialogs/maplocationfinderdialog.h \
@@ -367,6 +373,7 @@ FORMS += \
     dialogs/imagechooserdialog.ui \
     dialogs/imagedialog.ui \
     dialogs/jsondialog.ui \
+    dialogs/mapsizedialog.ui \
     dialogs/listdialog.ui \
     dialogs/maplocationfinderdialog.ui \
     dialogs/mappropertiesdialog.ui \
