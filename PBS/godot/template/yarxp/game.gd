@@ -20,6 +20,7 @@ signal unsupported_found(what: String)
 const DATA := "res://data/"
 const AudioScript := preload("res://yarxp/audio.gd")
 const InputScript := preload("res://yarxp/input.gd")
+const Pkmn := preload("res://yarxp/pokemon.gd")
 
 var system: Dictionary = {}    # data/system.json: title, start position, switch/variable names, system sounds
 var mapinfos: Dictionary = {}  # data/mapinfos.json: id -> name, parent, order, width, height
@@ -35,8 +36,8 @@ var flags: Dictionary = {}          # everything else, e.g. "ev:map,event" -> ti
 var money := 0
 var player_name := "Player"
 var player_id := 0                  # section of PBS/metadata.txt ([1], [2], ...), 0 = not chosen yet
-var party: Array = []               # [{ species, level, name, ... }]
-var box: Array = []                 # Pokémon that did not fit into the party
+var party: Array = []               # Pokémon as plain data, see pokemon.gd
+var box: Array = []                 # the Pokémon stored in the PC
 var bag: Dictionary = {}            # item id -> quantity
 var badges: Array = []
 var seen: Array = []
@@ -51,6 +52,9 @@ var message_position := 2           # "Change Text Options": 0 top, 1 middle, 2 
 var message_frame := 0              # 0 window shown, 1 hidden
 var play_time_ticks := 0
 
+## Rules for the next battle (Essentials setBattleRule), used up by it: can_lose, can_run,
+## backdrop, double, outcome_var.
+var battle_rules: Dictionary = {}
 ## Temporary self switches (Essentials setTempSwitchOn), valid until the map changes.
 var temp_switches: Dictionary = {}
 ## Set when a switch or variable changed: the world refreshes the event pages.
@@ -83,6 +87,7 @@ func new_game() -> void:
 	variables.clear()
 	self_switches.clear()
 	temp_switches.clear()
+	battle_rules.clear()
 	flags.clear()
 	party.clear()
 	box.clear()
@@ -330,6 +335,13 @@ func load_game() -> Dictionary:
 	if vars is Dictionary:
 		for k in vars:
 			variables[str(k).to_int()] = vars[k]
+	# Pokémon of an older save game get what they lack (hit points, move PP ...)
+	for list in [party, box]:
+		for i in range(list.size() - 1, -1, -1):
+			if list[i] is Dictionary and str(list[i].get("species", "")) != "":
+				Pkmn.normalize(list[i])
+			else:
+				list.remove_at(i)
 	need_refresh = true
 	return {"position": d["position"], "bgm": d.get("bgm")}
 
@@ -439,7 +451,7 @@ func system_se(key: String) -> void:
 
 
 # ---------------------------------------------------------------------------
-# bag and party (the data only; menus and battles are not part of this stage)
+# bag and party
 
 func add_item(item: String, quantity: int = 1) -> void:
 	bag[item] = int(bag.get(item, 0)) + quantity
@@ -453,29 +465,27 @@ func remove_item(item: String, quantity: int = 1) -> bool:
 	var n := item_quantity(item)
 	if n < quantity:
 		return false
-	bag[item] = n - quantity
+	if n == quantity:
+		bag.erase(item)
+	else:
+		bag[item] = n - quantity
 	return true
 
 
-## A new Pokémon as plain data. Stats, moves and battles belong to a later stage.
-## A Pokémon as plain data (battles and stats belong to a later stage).
+## A new Pokémon of the player as plain data (see pokemon.gd).
 func create_pokemon(species: String, level: int) -> Dictionary:
-	var iv := {}
-	var ev := {}
-	for stat in ["HP", "ATTACK", "DEFENSE", "SPECIAL_ATTACK", "SPECIAL_DEFENSE", "SPEED"]:
-		iv[stat] = randi() % 32
-		ev[stat] = 0
-	# the last four moves it knows at this level
-	var moves: Array = []
-	for m in PBS.level_up_moves(species):
-		if m is Array and m.size() >= 2 and int(m[0]) <= level and not moves.has(str(m[1])):
-			moves.append(str(m[1]))
-	return {
-		"species": species, "level": level, "name": PBS.species_name(species), "ot": player_name,
-		"fainted": false, "egg": false, "shiny": false, "gender": randi() % 2, "happiness": 70,
-		"iv": iv, "ev": ev, "moves": moves.slice(maxi(0, moves.size() - 4)), "ribbons": [], "item": null,
-		"beauty": 0, "cool": 0, "cute": 0, "smart": 0, "tough": 0, "sheen": 0,
-	}
+	return Pkmn.create(species, level, {"ot": player_name})
+
+
+## Adds a Pokémon to the party, or to the PC if the party is full. Returns true if it
+## went to the party.
+func add_pokemon(p: Dictionary) -> bool:
+	register_owned(str(p.get("species", "")))
+	if party.size() < 6:
+		party.append(p)
+		return true
+	box.append(p)
+	return false
 
 
 func register_seen(species: String) -> void:
@@ -492,17 +502,31 @@ func register_owned(species: String) -> void:
 func heal_party() -> void:
 	for p in party:
 		if p is Dictionary:
-			p["fainted"] = false
+			Pkmn.heal(p)
 
 
 # ---------------------------------------------------------------------------
 # wild encounters (PBS/encounters.txt)
 
-## Essentials terrain tags on which land encounters happen (Grass, TallGrass).
-const GRASS_TAGS := [2, 10]
+## Essentials terrain tags on which land encounters happen (Grass, TallGrass, UnderwaterGrass, SootGrass).
+const GRASS_TAGS := [2, 10, 11, 14]
+
+## Steps since the last encounter, and what every step without one adds to the chance.
+var _encounter_steps := 0
+var _encounter_chance := 0.0
+
+
+## Forgets the steps counted towards the next encounter (after a battle, on another map).
+func reset_encounter_steps() -> void:
+	_encounter_steps = 0
+	_encounter_chance = 0.0
 
 
 ## Rolls for an encounter after a step; returns {} or { species, level, type }.
+## As in Essentials: the number after the encounter type in PBS/encounters.txt is the
+## chance per step in percent. It is much smaller for the first steps after an
+## encounter and grows with every step without one. A Repel keeps away Pokémon of a
+## lower level than the first Pokémon of the party that can fight.
 func roll_encounter(map_id: int, terrain_tag: int) -> Dictionary:
 	if not encounters_enabled:
 		return {}
@@ -517,8 +541,23 @@ func roll_encounter(map_id: int, terrain_tag: int) -> Dictionary:
 	if enc_type == "":
 		return {}
 	var table: Dictionary = tables[enc_type]
-	if randf() * 180.0 >= float(table.get("density", 0)):
+	var base := float(table.get("density", 0))
+	if base <= 0.0:
+		base = 21.0
+	var chance := base + _encounter_chance / 200.0
+	if _encounter_steps < clampf(8.0 - base / 10.0, 0.0, 8.0):
+		_encounter_steps += 1
+		if randf() * 100.0 >= 5.0:
+			return {}
+	if randf() * 100.0 >= chance:
+		_encounter_chance = 0.0 if int(flags.get("repel", 0)) > 0 else _encounter_chance + base
 		return {}
+	reset_encounter_steps()
+	return pick_encounter(table, enc_type)
+
+
+## Picks a Pokémon of an encounter table by the weights of its slots; {} if a Repel keeps it away.
+func pick_encounter(table: Dictionary, enc_type: String) -> Dictionary:
 	var slots: Array = table.get("slots", [])
 	var total := 0
 	for s in slots:
@@ -530,6 +569,9 @@ func roll_encounter(map_id: int, terrain_tag: int) -> Dictionary:
 		roll -= int(s.get("chance", 0))
 		if roll < 0:
 			var level := randi_range(int(s.get("min", 1)), int(s.get("max", s.get("min", 1))))
+			var lead := Pkmn.first_able(party)
+			if int(flags.get("repel", 0)) > 0 and lead >= 0 and level < int(party[lead].get("level", 1)):
+				return {}
 			return {"species": str(s.get("species", "")), "level": level, "type": enc_type}
 	return {}
 

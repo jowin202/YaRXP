@@ -164,6 +164,18 @@ func play_me(ref: Variant) -> void:
 		_bgm.volume_db = _db(_bgm_volume * 0.2)
 
 
+## Plays a short tune of the game ("GUI save game", "Pkmn level up", ...). Essentials
+## keeps some of them in Audio/ME and some in Audio/SE, and that changed between its
+## versions: the file the game has is taken.
+func play_jingle(jingle_name: String) -> void:
+	if jingle_name == "":
+		return
+	if Game.asset("Audio/ME", jingle_name) != "":
+		play_me({"name": jingle_name})
+	else:
+		play_se({"name": jingle_name})
+
+
 func _on_me_finished() -> void:
 	if _bgm.playing and not _fades.has(_bgm):
 		_bgm.volume_db = _db(_bgm_volume)

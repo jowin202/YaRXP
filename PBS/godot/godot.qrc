@@ -3,18 +3,31 @@
         <file>template/project.godot</file>
         <file>template/yarxp/README.md</file>
         <file>template/yarxp/audio.gd</file>
+        <file>template/yarxp/bag.gd</file>
+        <file>template/yarxp/battle.gd</file>
+        <file>template/yarxp/battle_scene.gd</file>
+        <file>template/yarxp/battles.gd</file>
         <file>template/yarxp/bridge.gd</file>
         <file>template/yarxp/character.gd</file>
         <file>template/yarxp/event.gd</file>
+        <file>template/yarxp/field_items.gd</file>
         <file>template/yarxp/game.gd</file>
         <file>template/yarxp/input.gd</file>
         <file>template/yarxp/interpreter.gd</file>
         <file>template/yarxp/map.gd</file>
+        <file>template/yarxp/mart.gd</file>
         <file>template/yarxp/message.gd</file>
+        <file>template/yarxp/party.gd</file>
+        <file>template/yarxp/pause.gd</file>
         <file>template/yarxp/pbs.gd</file>
+        <file>template/yarxp/pc.gd</file>
         <file>template/yarxp/player.gd</file>
+        <file>template/yarxp/pokedex.gd</file>
+        <file>template/yarxp/pokemon.gd</file>
         <file>template/yarxp/ruby.gd</file>
+        <file>template/yarxp/scene.gd</file>
         <file>template/yarxp/screen.gd</file>
+        <file>template/yarxp/summary.gd</file>
         <file>template/yarxp/ui.gd</file>
         <file>template/yarxp/world.gd</file>
         <file>template/yarxp/world.tscn</file>

@@ -17,7 +17,7 @@
    <item>
     <widget class="QLabel" name="label_help">
      <property name="text">
-      <string>Creates or updates a Godot 4.7 project of this Pokémon Essentials game: maps as TileMapLayer scenes, tilesets, events, common events, the PBS data, and an engine in GDScript that runs the events (messages, choices, transfers, move routes, pictures, sound, event scripts). Battles and the menus of Essentials are not part of it yet. See yarxp/README.md in the exported project.</string>
+      <string>Creates or updates a Godot 4.7 project of this Pokémon Essentials game: maps as TileMapLayer scenes, tilesets, events, common events, the PBS data, and an engine in GDScript that runs the events (messages, choices, transfers, move routes, pictures, sound, event scripts), the battles, the pause menu with party, bag and Pokédex, the Poké Mart and the PC. See yarxp/README.md in the exported project for what is missing.</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>

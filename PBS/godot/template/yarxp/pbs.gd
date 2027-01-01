@@ -17,6 +17,8 @@ extends Node
 const DIR := "res://data/pbs/"
 
 var _files := {}
+## file name -> { id in small letters -> id }, built when an id is not found as written.
+var _folded := {}
 
 
 ## Reads a JSON file; returns default if it does not exist or is invalid.
@@ -58,7 +60,20 @@ func order(name: String) -> Array:
 
 ## One section, empty if it does not exist. id may be a number (maps) or a string.
 func entry(name: String, id: Variant) -> Dictionary:
-	return entries(name).get(_key(id), {})
+	var all: Dictionary = entries(name)
+	var key := _key(id)
+	if all.has(key):
+		return all[key]
+	# Ids are written in capitals, but some have small letters (the trainer type
+	# LEADER_Brock), and the ids of event scripts arrive in capitals: look again
+	# without the difference.
+	if not _folded.has(name):
+		var index := {}
+		for k in all:
+			index[str(k).to_lower()] = k
+		_folded[name] = index
+	var found: Variant = (_folded[name] as Dictionary).get(key.to_lower())
+	return all[found] if found != null else {}
 
 
 func _key(id: Variant) -> String:
@@ -132,8 +147,25 @@ func item(id: String) -> Dictionary:
 	return entry("items", id)
 
 
+## Path of the icon of an item, as Essentials finds it: its own picture, for a TM, TR or
+## HM the one of the type of its move (machine_FIRE, machine_tr_FIRE, machine_hm_WATER),
+## else the picture "000". "" if the game has none of them.
 func item_graphic(id: String) -> String:
-	return Game.asset("Graphics/Items", id)
+	var path: String = Game.asset("Graphics/Items", id)
+	if path != "":
+		return path
+	var data: Dictionary = item(id)
+	var move_id := str(data.get("Move", ""))
+	if move_id != "":
+		var type_id := str(move(move_id).get("Type", "NORMAL"))
+		var use := str(data.get("FieldUse", ""))
+		if use == "HM" or use == "TR":
+			path = Game.asset("Graphics/Items", "machine_%s_%s" % [use.to_lower(), type_id])
+		if path == "":
+			path = Game.asset("Graphics/Items", "machine_" + type_id)
+		if path != "":
+			return path
+	return Game.asset("Graphics/Items", "000")
 
 
 func ability(id: String) -> Dictionary:

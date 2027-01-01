@@ -15,9 +15,11 @@ extends RefCounted
 ## (Game.unsupported) and returns nil.
 
 const Ruby := preload("res://yarxp/ruby.gd")
+const Pkmn := preload("res://yarxp/pokemon.gd")
 
 const TEXT := {
 	"yes": "Yes",
+	"cancel": "Cancel",
 	"no": "No",
 	"received_item": "You obtained \\c[1]%s\\c[0]!",
 	"received_items": "You obtained %d× \\c[1]%s\\c[0]!",
@@ -27,8 +29,16 @@ const TEXT := {
 	"your_name": "What's your name?",
 	"phone_registered": "Registered %s in the Pokégear.",
 	"controls": "Controls: arrow keys = walk, C/Enter/Space = confirm, X/Esc = back (hold to run), Z/Shift = menu.",
-	"no_battle_trainer": "%s would like to battle!\\nBattles are not part of this export yet: the battle counts as won.",
-	"no_battle_wild": "A wild %s appeared! (Lv. %d)\\nBattles are not part of this export yet: the battle counts as won.",
+	"no_battle_trainer": "%s would like to battle!\\nThe battle system (yarxp/battles.gd) is missing: the battle counts as won.",
+	"no_battle_wild": "A wild %s appeared! (Lv. %d)\\nThe battle system (yarxp/battles.gd) is missing: the battle counts as won.",
+	"choose_pokemon": "Choose a Pokémon.",
+	"able": "ABLE",
+	"not_able": "NOT ABLE",
+	"learned_mark": "LEARNED",
+	"teach_which": "Teach which Pokémon?",
+	"which_move": "Which move?",
+	"pc_boot": "\\se[PC open]\\PN booted up the PC.",
+	"pc_no_items": "There are no items stored in the PC.",
 	"not_yet": "%s is not part of this export yet.",
 	"save_question": "Would you like to save the game?",
 }
@@ -47,18 +57,14 @@ const NOT_YET := {
 	"pbTriadList": ["Triple Triad", null],
 	"pbLottery": ["The lottery", null],
 	"pbBattlePointShop": ["The Battle Point shop", null],
-	"pbMoveTutorChoose": ["The move tutor", false],
 	"pbRelearnMoveScreen": ["The move reminder", false],
-	"pbChooseMove": ["Choosing a move", null],
 	"pbStartTrade": ["Trading", null],
 	"pbRelicStone": ["The Relic Stone", null],
 	"pbHallOfFameEntry": ["The Hall of Fame", null],
 	"pbBerryPlant": ["Berry plants", null],
 	"pbEvolutionEvent": ["Evolution", null],
-	"pbPokemonScreen": ["The party screen", null],
 	"pbPurify": ["Purification", null],
 	"pbRecordTrainer": ["Recording a team", false],
-	"pbPokedex": ["The Pokédex", null],
 }
 ## Functions that only prepare one of those parts: no message, only the value.
 const QUIET := {
@@ -67,7 +73,7 @@ const QUIET := {
 	"pbBattleFactoryRules": null, "pbPikaCupRules": null, "pbPokeCupRules": null,
 	"pbPrimeCupRules": null, "pbFancyCupRules": null, "pbLittleCupRules": null,
 	"pbStrictLittleCupRules": null, "setPrice": null, "setSellPrice": null,
-	"pbChooseFossil": null, "pbChooseApricorn": null, "pbChooseItem": null,
+	"pbChooseFossil": null, "pbChooseApricorn": null,
 	"pbChoosePokemonForTrade": null, "pbChooseTradablePokemon": null, "pbGenerateEgg": false,
 	"pbTrainerCheck": true, "pbRegisterPartner": null, "pbDeregisterPartner": null,
 	"pbUnlockDex": null, "pbLockDex": null, "pbSetViableDexes": null,
@@ -322,7 +328,7 @@ func character_obj(ev: int):
 
 
 # ---------------------------------------------------------------------------
-# Pokémon (plain data in Game.party; stats and battles belong to a later stage)
+# Pokémon (plain data in Game.party, see pokemon.gd)
 
 func pokemon_obj(p: Variant):
 	if not (p is Dictionary):
@@ -333,10 +339,14 @@ func pokemon_obj(p: Variant):
 		"isSpecies?": func(a: Array, _b: Callable) -> Variant: return str(d.get("species", "")) == Ruby.sym_name(_arg(a, 0)),
 		"shiny?": func(_a: Array, _b: Callable) -> Variant: return Ruby.truthy(d.get("shiny", false)),
 		"egg?": func(_a: Array, _b: Callable) -> Variant: return Ruby.truthy(d.get("egg", false)),
-		"fainted?": func(_a: Array, _b: Callable) -> Variant: return Ruby.truthy(d.get("fainted", false)),
-		"able?": func(_a: Array, _b: Callable) -> Variant: return not Ruby.truthy(d.get("fainted", false)) and not Ruby.truthy(d.get("egg", false)),
+		"fainted?": func(_a: Array, _b: Callable) -> Variant: return Pkmn.fainted(Pkmn.normalize(d)),
+		"able?": func(_a: Array, _b: Callable) -> Variant: return Pkmn.able(Pkmn.normalize(d)),
+		"totalhp": func(_a: Array, _b: Callable) -> Variant: return Pkmn.total_hp(d),
+		"level=": func(a: Array, _b: Callable) -> Variant:
+			Pkmn.set_level(Pkmn.normalize(d), _n(a, 0, 1))
+			return _n(a, 0, 1),
 		"heal": func(_a: Array, _b: Callable) -> Variant:
-			d["fainted"] = false
+			Pkmn.heal(Pkmn.normalize(d))
 			return null,
 		"speciesName": func(_a: Array, _b: Callable) -> Variant: return PBS.species_name(str(d.get("species", ""))),
 		"to_s": func(_a: Array, _b: Callable) -> Variant: return str(d.get("name", "")),
@@ -359,28 +369,23 @@ func pokemon_obj(p: Variant):
 			d["happiness"] = clampi(int(d.get("happiness", 70)) + 3, 0, 255)
 			return null,
 		"numMoves": func(_a: Array, _b: Callable) -> Variant: return (d.get("moves", []) as Array).size(),
-		"hasMove?": func(a: Array, _b: Callable) -> Variant: return (d.get("moves", []) as Array).has(Ruby.sym_name(_arg(a, 0))),
+		"hasMove?": func(a: Array, _b: Callable) -> Variant: return Pkmn.knows_move(d, Ruby.sym_name(_arg(a, 0))),
+		# like Essentials: with four moves the first one is forgotten
 		"learn_move": func(a: Array, _b: Callable) -> Variant:
-			var moves: Array = d.get("moves", [])
 			var id := Ruby.sym_name(_arg(a, 0))
-			if not moves.has(id):
-				moves.append(id)
-				if moves.size() > 4:
+			Pkmn.normalize(d)
+			if not Pkmn.knows_move(d, id):
+				var moves: Array = d["moves"]
+				if moves.size() >= 4:
 					moves.pop_front()
-			d["moves"] = moves
+				moves.append(Pkmn.make_move(id))
 			return null,
 		"forget_move_at_index": func(a: Array, _b: Callable) -> Variant:
 			var moves: Array = d.get("moves", [])
 			if _n(a, 0, -1) >= 0 and _n(a, 0) < moves.size():
 				moves.remove_at(_n(a, 0))
 			return null,
-		"compatible_with_move?": func(a: Array, _b: Callable) -> Variant:
-			var sp: Dictionary = PBS.species(str(d.get("species", "")))
-			var id := Ruby.sym_name(_arg(a, 0))
-			for key in ["TutorMoves", "EggMoves"]:
-				if sp.get(key) is Array and (sp[key] as Array).has(id):
-					return true
-			return false,
+		"compatible_with_move?": func(a: Array, _b: Callable) -> Variant: return Pkmn.compatible_with_move(d, Ruby.sym_name(_arg(a, 0))),
 		"species_data": func(_a: Array, _b: Callable) -> Variant: return _data_obj("Species", PBS.species(str(d.get("species", ""))), str(d.get("species", ""))),
 		"hasRibbon?": func(a: Array, _b: Callable) -> Variant: return (d.get("ribbons", []) as Array).has(Ruby.sym_name(_arg(a, 0))),
 		"numRibbons": func(_a: Array, _b: Callable) -> Variant: return (d.get("ribbons", []) as Array).size(),
@@ -424,16 +429,13 @@ func _new_pokemon(species: Variant, level: int) -> Dictionary:
 func _party_objs(only_able: bool = false) -> Array:
 	var out := []
 	for p in Game.party:
-		if p is Dictionary and (not only_able or not Ruby.truthy(p.get("fainted", false))):
+		if p is Dictionary and (not only_able or Pkmn.able(p)):
 			out.append(pokemon_obj(p))
 	return out
 
 
 func _first_able_index() -> int:
-	for i in Game.party.size():
-		if Game.party[i] is Dictionary and not Ruby.truthy(Game.party[i].get("fainted", false)):
-			return i
-	return -1
+	return Pkmn.first_able(Game.party)
 
 
 # ---------------------------------------------------------------------------
@@ -752,29 +754,57 @@ func _build_consts() -> void:
 		return null})
 
 
-## TrainerBattle.start(:TYPE, "Name"[, version][, :TYPE2, "Name2"[, version]])
+## TrainerBattle.start(:TYPE, "Name"[, version][, :TYPE2, "Name2"[, version]]): true if the
+## player won. Two trainers are a double battle.
 func _trainer_battle(a: Array, _b: Callable) -> Variant:
-	var names: PackedStringArray = []
+	var trainers: Array = []
 	var i := 0
 	while i + 1 < a.size():
-		var type_id := Ruby.sym_name(a[i])
-		var type_name := str(PBS.trainer_type(type_id).get("Name", type_id.capitalize()))
-		names.append("%s %s" % [type_name, _s(a[i + 1])])
+		var t := {"type": Ruby.sym_name(a[i]), "name": _s(a[i + 1]), "version": 0}
 		i += 2
 		if i < a.size() and (a[i] is int or a[i] is float):
+			t["version"] = int(a[i])
 			i += 1
-	Game.unsupported("battles")
-	await _say(TEXT["no_battle_trainer"] % " and ".join(names))
-	return true
+		trainers.append(t)
+	if trainers.is_empty():
+		return true
+	var battles: GDScript = world.part("battles")
+	if battles == null:
+		var names: PackedStringArray = []
+		for t in trainers:
+			names.append("%s %s" % [str(PBS.trainer_type(t["type"]).get("Name", str(t["type"]).capitalize())), t["name"]])
+		Game.unsupported("battles")
+		await _say(TEXT["no_battle_trainer"] % " and ".join(names))
+		return true
+	var first: Dictionary = trainers[0]
+	var second: Dictionary = trainers[1] if trainers.size() > 1 else {}
+	var outcome_var := int(Game.battle_rules.get("outcome_var", 0))
+	var result: String = await battles.trainer_battle(world, first["type"], first["name"], first["version"], second)
+	if outcome_var > 0:
+		Game.set_variable(outcome_var, OUTCOMES.get(result, 1))
+	return result == "win"
 
 
-## WildBattle.start(:SPECIES, level[, :SPECIES2, level2]): 1 = won, 2 = lost, 3 = fled, 4 = caught
+## Results of a battle as Essentials numbers them (setBattleRule("outcomeVar", n)).
+const OUTCOMES := {"win": 1, "lose": 2, "run": 3, "caught": 4}
+
+
+## WildBattle.start(:SPECIES, level[, :SPECIES2, level2]): false if the player lost.
+## Two Pokémon are a double battle.
 func _wild_battle(a: Array, _b: Callable) -> Variant:
 	var species := Ruby.sym_name(_arg(a, 0))
-	Game.unsupported("battles")
-	Game.register_seen(species)
-	await _say(TEXT["no_battle_wild"] % [PBS.species_name(species), _n(a, 1, 5)])
-	return 1
+	var battles: GDScript = world.part("battles")
+	if battles == null:
+		Game.unsupported("battles")
+		Game.register_seen(species)
+		await _say(TEXT["no_battle_wild"] % [PBS.species_name(species), _n(a, 1, 5)])
+		return true
+	var second: Array = [Ruby.sym_name(a[2]), _n(a, 3, 5)] if a.size() >= 4 else []
+	var outcome_var := int(Game.battle_rules.get("outcome_var", 0))
+	var result: String = await battles.wild_battle(world, species, _n(a, 1, 5), second)
+	if outcome_var > 0:
+		Game.set_variable(outcome_var, OUTCOMES.get(result, 1))
+	return result != "lose"
 
 
 func _phone_contact(a: Array) -> Dictionary:
@@ -1248,12 +1278,8 @@ func _add_pokemon(a: Array, silent: bool) -> bool:
 	Game.register_owned(str(p.get("species", "")))
 	if not silent:
 		await _say("\\me[Pkmn get]" + (TEXT["received_pokemon"] % str(p.get("name", ""))))
-	if Game.party.size() < 6:
-		Game.party.append(p)
-	else:
-		Game.box.append(p)
-		if not silent:
-			await _say(TEXT["party_full"] % str(p.get("name", "")))
+	if not Game.add_pokemon(p) and not silent:
+		await _say(TEXT["party_full"] % str(p.get("name", "")))
 	return true
 
 
@@ -1273,24 +1299,49 @@ func fn_pbHasEligible_q(_a: Array, _b: Callable) -> Variant:
 	return _first_able_index() >= 0
 
 
-func _choose_first(a: Array, index: int) -> Variant:
+## pbChoosePokemon(variable, name variable[, proc { |pkmn| ... }]): the party screen; the
+## index goes into the variable (-1 when cancelled), the name into the name variable.
+## Only Pokémon for which can_choose gives true can be taken.
+func _choose_pokemon(a: Array, can_choose: Callable) -> Variant:
+	var allowed: Array = []
+	for p in Game.party:
+		var ok := true
+		if p is Dictionary and can_choose.is_valid():
+			ok = Ruby.truthy(await can_choose.call(p))
+		allowed.append(ok)
+	var index := allowed.find(true)
+	var party: GDScript = world.part("party")
+	if party != null and not Game.party.is_empty():
+		var opts := {"choose": true, "help": TEXT["choose_pokemon"]}
+		if can_choose.is_valid():
+			opts["eligible"] = func(p: Dictionary) -> bool:
+				var at := Game.party.find(p)
+				return at >= 0 and allowed[at]
+			opts["annotate"] = func(p: Dictionary) -> String:
+				var at := Game.party.find(p)
+				return TEXT["able"] if at >= 0 and allowed[at] else TEXT["not_able"]
+		var chosen: Variant = await party.new(world, opts).open()
+		index = int(chosen) if chosen is int else -1
 	Game.set_variable(_n(a, 0), index)
 	if _n(a, 1) > 0:
-		Game.set_variable(_n(a, 1), str(Game.party[index].get("name", "")) if index >= 0 else "")
+		Game.set_variable(_n(a, 1), Pkmn.display_name(Game.party[index]) if index >= 0 and index < Game.party.size() else "")
 	return null
 
 
-## Choosing a Pokémon needs the party screen (a later stage): the first one is taken.
 func fn_pbChoosePokemon(a: Array, _b: Callable) -> Variant:
-	return _choose_first(a, 0 if not Game.party.is_empty() else -1)
+	var given: Variant = _arg(a, 2)
+	if given is Callable and (given as Callable).is_valid():
+		var proc: Callable = given
+		return await _choose_pokemon(a, func(p: Dictionary) -> Variant: return await proc.call([pokemon_obj(p)]))
+	return await _choose_pokemon(a, Callable())
 
 
 func fn_pbChooseNonEggPokemon(a: Array, _b: Callable) -> Variant:
-	return _choose_first(a, 0 if not Game.party.is_empty() else -1)
+	return await _choose_pokemon(a, func(p: Dictionary) -> Variant: return not bool(p.get("egg", false)))
 
 
 func fn_pbChooseAblePokemon(a: Array, _b: Callable) -> Variant:
-	return _choose_first(a, _first_able_index())
+	return await _choose_pokemon(a, func(p: Dictionary) -> Variant: return Pkmn.able(p))
 
 
 func fn_pbFirstAblePokemon(a: Array, _b: Callable) -> Variant:
@@ -1321,9 +1372,32 @@ func fn_pbPokerus_q(_a: Array, _b: Callable) -> Variant:
 
 
 # ---------------------------------------------------------------------------
-# functions: trainers and battles (battles belong to a later stage)
+# functions: trainers and battles (battles.gd)
 
-func fn_setBattleRule(_a: Array, _b: Callable) -> Variant:
+## setBattleRule("canLose") ...: rules for the next battle, used up by it (Game.battle_rules).
+func fn_setBattleRule(a: Array, _b: Callable) -> Variant:
+	var rule := _s(_arg(a, 0, "")).to_lower()
+	match rule:
+		"canlose":
+			Game.battle_rules["can_lose"] = true
+		"cannotlose":
+			Game.battle_rules["can_lose"] = false
+		"cannotrun", "disablepokeballs":
+			Game.battle_rules["can_run"] = false
+		"canrun":
+			Game.battle_rules["can_run"] = true
+		"backdrop", "battleback":
+			Game.battle_rules["backdrop"] = _s(_arg(a, 1, ""))
+		"double", "2v2":
+			Game.battle_rules["double"] = true
+		"single", "1v1":
+			Game.battle_rules["double"] = false
+		"outcomevar", "outcome":
+			Game.battle_rules["outcome_var"] = _n(a, 1, 1)
+		"nopartner", "noexp", "nomoney", "weather", "terrain", "environment", "base", "switchstyle", "setstyle", "anims", "noanims":
+			pass
+		_:
+			Game.unsupported("setBattleRule(\"%s\")" % rule)
 	return null
 
 
@@ -1359,20 +1433,127 @@ func fn_pbStartOver(_a: Array, _b: Callable) -> Variant:
 
 
 # ---------------------------------------------------------------------------
+# functions: the screens of the menus (party.gd, bag.gd, pokedex.gd, field_items.gd)
+
+func _open_part(part_name: String, what: String) -> Variant:
+	var script: GDScript = world.part(part_name)
+	if script == null:
+		await _not_yet(what)
+		return null
+	return await script.new(world).open()
+
+
+func fn_pbPokemonScreen(_a: Array, _b: Callable) -> Variant:
+	if not Game.party.is_empty():
+		await _open_part("party", "The party screen")
+	return null
+
+
+func fn_pbPokedex(_a: Array, _b: Callable) -> Variant:
+	await _open_part("pokedex", "The Pokédex")
+	return null
+
+
+## pbChooseItem(variable): the bag to pick an item from. The variable gets the item
+## (:NONE if none was picked).
+func fn_pbChooseItem(a: Array, _b: Callable) -> Variant:
+	var bag: GDScript = world.part("bag")
+	var item := ""
+	if bag != null:
+		item = str(await bag.new(world, {"choose": true}).open())
+	else:
+		Game.unsupported("pbChooseItem: the bag (yarxp/bag.gd) is missing")
+	if _n(a, 0) > 0:
+		Game.set_variable(_n(a, 0), StringName(item if item != "" else "NONE"))
+	return StringName(item) if item != "" else null
+
+
+## pbChooseMove(pokemon, variable, name variable): a move of the Pokémon; the variable
+## gets its position (-1 if none was picked).
+func fn_pbChooseMove(a: Array, _b: Callable) -> Variant:
+	var obj: Variant = _arg(a, 0)
+	if not (obj is Ruby.Obj and (obj as Ruby.Obj).ruby_name == "Pokemon"):
+		return null
+	var items: Array = []
+	for id in Pkmn.move_ids((obj as Ruby.Obj).data):
+		items.append(Pkmn.move_name(str(id)))
+	var count := items.size()
+	items.append(TEXT["cancel"])
+	var r: Variant = await world.message.show(TEXT["which_move"], {"items": items, "cancel": items.size()})
+	var index := int(r) if r is int and int(r) >= 0 and int(r) < count else -1
+	if _n(a, 1) > 0:
+		Game.set_variable(_n(a, 1), index)
+	if _n(a, 2) > 0:
+		Game.set_variable(_n(a, 2), str(items[index]) if index >= 0 else "")
+	Game.need_refresh = true
+	return null
+
+
+## pbMoveTutorChoose(:MOVE[, [species that can learn it]]): the party to teach a move
+## to. Returns whether a Pokémon learned it.
+func fn_pbMoveTutorChoose(a: Array, _b: Callable) -> Variant:
+	var move := Ruby.sym_name(_arg(a, 0))
+	var party: GDScript = world.part("party")
+	var field_items: GDScript = world.part("field_items")
+	if party == null or field_items == null:
+		await _not_yet("The move tutor")
+		return false
+	var listed: Array = []
+	for species in Pkmn.as_list(_arg(a, 1)):
+		listed.append(Ruby.sym_name(species))
+	var can_learn := func(p: Dictionary) -> bool:
+		if bool(p.get("egg", false)):
+			return false
+		return listed.has(str(p.get("species", ""))) or Pkmn.compatible_with_move(p, move)
+	var taught := [false]
+	while not Game.party.is_empty():
+		var opts := {
+			"choose": true,
+			"help": TEXT["teach_which"],
+			"annotate": func(p: Dictionary) -> String:
+				if Pkmn.knows_move(p, move) and not bool(p.get("egg", false)):
+					return TEXT["learned_mark"]
+				return TEXT["able"] if can_learn.call(p) else TEXT["not_able"],
+			"eligible": func(p: Dictionary) -> bool: return can_learn.call(p) and not Pkmn.knows_move(p, move),
+			"action": func(p: Dictionary) -> void: taught[0] = await field_items.learn_move(world, p, move),
+		}
+		var chosen: Variant = await party.new(world, opts).open()
+		if taught[0] or not (chosen is int) or int(chosen) < 0:
+			break
+	return taught[0]
+
+
+# ---------------------------------------------------------------------------
 # functions of later stages: they tell the player and return what keeps events going
 
-func fn_pbPokemonMart(_a: Array, _b: Callable) -> Variant:
-	await _not_yet("The Poké Mart")
+## pbPokemonMart([:POTION, :POKEBALL, ...][, "speech"]): the shop (mart.gd)
+func fn_pbPokemonMart(a: Array, _b: Callable) -> Variant:
+	var mart: GDScript = world.part("mart")
+	if mart == null:
+		await _not_yet("The Poké Mart")
+		return null
+	var stock: Array = []
+	for item in Pkmn.as_list(_arg(a, 0)):
+		stock.append(Ruby.sym_name(item))
+	var speech: Variant = _arg(a, 1)
+	await mart.pokemon_mart(world, stock, str(speech) if speech is String else "")
 	return null
 
 
+## The PC in a Pokémon Center: the Pokémon storage (pc.gd)
 func fn_pbPokeCenterPC(_a: Array, _b: Callable) -> Variant:
+	var pc: GDScript = world.part("pc")
+	if pc != null:
+		await pc.pokecenter_pc(world)
+		return null
 	await _not_yet("The PC")
 	return null
 
 
+## The player's own PC at home: the item storage, which is empty in this engine.
 func fn_pbTrainerPC(_a: Array, _b: Callable) -> Variant:
-	await _not_yet("The PC")
+	await _say(TEXT["pc_boot"])
+	await _say(TEXT["pc_no_items"])
 	return null
 
 
@@ -1383,7 +1564,7 @@ func fn_pbSaveScreen(_a: Array, _b: Callable) -> Variant:
 	if not Game.save_game():
 		await _say(world.TEXT["not_saved"])
 		return false
-	Game.audio.play_se({"name": "GUI save game"})
+	Game.audio.play_jingle("GUI save game")
 	await _say(world.TEXT["saved"])
 	return true
 

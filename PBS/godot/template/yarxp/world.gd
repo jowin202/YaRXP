@@ -23,6 +23,7 @@ const UIScript := preload("res://yarxp/ui.gd")
 const Interpreter := preload("res://yarxp/interpreter.gd")
 const Bridge := preload("res://yarxp/bridge.gd")
 const Ruby := preload("res://yarxp/ruby.gd")
+const Pkmn := preload("res://yarxp/pokemon.gd")
 
 var player  # player.gd
 var camera: Camera2D
@@ -31,6 +32,10 @@ var message  # message.gd
 var ui  # ui.gd, the canvas for messages and signs
 var interpreter  # the main interpreter (events started by the player, autorun)
 var bridge  # bridge.gd, the functions event scripts can call
+
+## The open screens (scene.gd: menus, a battle), the last one gets the input. While one
+## is open the map stands still.
+var scenes: Array = []
 
 var maps := {}  # map id -> map node (map.gd), all loaded maps
 var map_id := 0
@@ -65,7 +70,8 @@ const TEXT := {
 	"close": "Close",
 	"saved": "\\PN saved the game.",
 	"not_saved": "The game could not be saved.",
-	"wild": "A wild %s appeared! (Lv. %d)\\nBattles are not part of this export yet.",
+	"repel_off": "The repellent's effect wore off!",
+	"wild": "A wild %s appeared! (Lv. %d)\\nThe battle system (yarxp/battles.gd) is missing.",
 }
 
 var _cursor_se := Callable()
@@ -109,6 +115,7 @@ func _ready() -> void:
 	layer.add_child(ui)
 	message = MessageScript.new(int(screen_size.x), int(screen_size.y))
 	ui.painters.append(_draw_overlays)
+	ui.painters.append(_draw_scenes)
 	ui.painters.append(message.draw)
 	_entry_layer = CanvasLayer.new()
 	_entry_layer.layer = 11
@@ -259,6 +266,16 @@ func tick() -> void:
 	var message_was_open: bool = message.busy
 	message.update(Game.input, _cursor_se, _decision_se, _cancel_se)
 
+	# a screen (menu, battle) is open: the map stands still
+	if not scenes.is_empty():
+		var open_scenes := scenes.duplicate()
+		for sc in open_scenes:
+			sc.tick_scene(sc == open_scenes[-1], not message_was_open)
+		screen.update()
+		if map_name_timer > 0:
+			map_name_timer -= 1
+		return
+
 	# the main interpreter runs, or the next event starts
 	if not transferring:
 		if interpreter.is_running():
@@ -328,7 +345,39 @@ func run_busy(co: Callable) -> Variant:
 
 
 func interpreter_running() -> bool:
-	return interpreter.is_running() or transferring or _busy > 0
+	return interpreter.is_running() or transferring or _busy > 0 or not scenes.is_empty()
+
+
+# ---------------------------------------------------------------------------
+# screens (menus, battles) and the parts of the engine in their own scripts
+
+## Puts a screen (scene.gd) on top; scene.open() does this.
+func push_scene(sc) -> void:
+	scenes.append(sc)
+
+
+func pop_scene(sc) -> void:
+	scenes.erase(sc)
+
+
+func _draw_scenes(canvas) -> void:
+	for sc in scenes:
+		if not sc.show_map:
+			canvas.fill(Rect2(0, 0, screen_size.x, screen_size.y), Color.BLACK)
+		sc.draw(canvas)
+
+
+## A part of the engine that has its own script in res://yarxp/, loaded when it is first
+## needed: "pause", "party", "bag", "summary", "pokedex", "mart", "pc", "battles" (and
+## the scripts they use themselves: "field_items", "battle", "battle_scene").
+## null if the script is not there (or does not load), e.g. because you removed it to
+## use your own.
+func part(part_name: String) -> GDScript:
+	var path := "res://yarxp/%s.gd" % part_name
+	if not ResourceLoader.exists(path):
+		return null
+	var script := load(path) as GDScript
+	return script if script != null and script.can_instantiate() else null
 
 
 ## Id of the event the main interpreter runs, -1 if none.
@@ -634,6 +683,7 @@ func reserve_transfer(target_map: int, x: int, y: int, dir: int, fade: bool) -> 
 
 
 func _perform_transfer() -> void:
+	Game.reset_encounter_steps()
 	var t: Dictionary = _transfer
 	_transfer = null
 	if t["fade"]:
@@ -757,7 +807,15 @@ func on_step_taken(_ch) -> void:
 
 
 func on_player_step() -> void:
-	if interpreter.is_running() or transferring or _busy > 0 or player.debug_through:
+	var blocked: bool = interpreter.is_running() or transferring or _busy > 0
+	# a Repel lasts a number of steps (field_items.gd sets Game.flags["repel"])
+	var repel := int(Game.flags.get("repel", 0))
+	if repel > 0:
+		Game.flags["repel"] = repel - 1
+		if repel == 1 and not blocked and not message.busy:
+			run_busy(func() -> void: await message.show(TEXT["repel_off"]))
+			return
+	if blocked or player.debug_through:
 		return
 	if check_trainers():
 		return
@@ -819,13 +877,18 @@ func notice_player(event_id: int) -> void:
 	e.turn_toward(p)
 
 
-## Battles are not part of this stage: the encounter is announced and nothing else
-## happens. Connect to Game.wild_encounter to start a battle of your own instead.
+## A wild Pokémon appears: the battle starts (battles.gd). Connect to Game.wild_encounter
+## to start a battle of your own instead. Without a Pokémon that can fight nothing happens.
 func _wild_encounter(enc: Dictionary) -> void:
 	Game.wild_encounter.emit(enc["species"], enc["level"], enc["type"])
-	if Game.wild_encounter.get_connections().is_empty():
+	if not Game.wild_encounter.get_connections().is_empty() or Pkmn.first_able(Game.party) < 0:
+		return
+	var battles := part("battles")
+	if battles == null:
 		Game.register_seen(enc["species"])
 		await message.show(TEXT["wild"] % [PBS.species_name(enc["species"]), enc["level"]])
+		return
+	await battles.wild_battle(self, str(enc["species"]), int(enc["level"]))
 
 
 func set_weather(type: Variant, power: int, _ticks: int) -> void:
@@ -837,18 +900,21 @@ func set_weather(type: Variant, power: int, _ticks: int) -> void:
 		Game.unsupported("weather (%s)" % weather_name)
 
 
-## The menu button. The pause menu of Essentials (party, bag, ...) belongs to a later
-## stage; until then the game can be saved here.
+## The menu button: the pause menu (pause.gd). Without that script a small menu to save.
 func open_menu() -> void:
 	run_busy(_menu)
 
 
 func _menu() -> void:
 	Game.system_se("decision_se")
+	var pause := part("pause")
+	if pause != null:
+		await pause.open_menu(self)
+		return
 	var r: Variant = await message.choose([TEXT["save"], TEXT["close"]], 2)
 	if r is int and int(r) == 0:
 		if Game.save_game():
-			Game.audio.play_se({"name": "GUI save game"})
+			Game.audio.play_jingle("GUI save game")
 			await message.show(TEXT["saved"])
 		else:
 			await message.show(TEXT["not_saved"])

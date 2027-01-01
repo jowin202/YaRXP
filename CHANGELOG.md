@@ -79,11 +79,28 @@ The exported project contains an engine for Pokémon Essentials games, written i
 - **Events** with their pages and conditions (also the script switches of Essentials, e.g. `s:tsOff?("A")`), all five triggers, common events, movement types and move routes.
 - **Event commands**: text, choices, number input, branches, loops, labels, switches, variables, self switches, transfers, event locations, map scrolling, move routes, tone, flash, shake, pictures, music and sounds, wait, scripts.
 - **Messages** in the window skin of the game, shown letter by letter, with the text codes of Essentials (`\PN`, `\v[1]`, `\c[2]`, `\b`, `\r`, `<ac>` ...).
-- **Event scripts**: a small Ruby interpreter runs the Ruby snippets of the events. The functions and objects of Essentials they call are written in GDScript: `pbSet`, `pbGet`, `pbReceiveItem`, `pbItemBall`, `pbAddPokemon`, `pbTrainerName`, `pbChangePlayer`, `setTempSwitchOn`, `rename_choice`, `get_self`, `$game_switches`, `$player`, `$bag`, `GameData::Item` and more. Script commands that follow each other are one script, as in Essentials.
+- **Event scripts**: a small Ruby interpreter runs the Ruby snippets of the events. The functions and objects of Essentials they call are written in GDScript: `pbSet`, `pbGet`, `pbReceiveItem`, `pbItemBall`, `pbAddPokemon`, `pbTrainerName`, `pbChangePlayer`, `TrainerBattle.start`, `WildBattle.start`, `setBattleRule`, `pbPokemonMart`, `pbPokeCenterPC`, `pbChoosePokemon`, `pbMoveTutorChoose`, `setTempSwitchOn`, `rename_choice`, `get_self`, `$game_switches`, `$player`, `$bag`, `GameData::Item` and more. Script commands that follow each other are one script, as in Essentials.
 - Map connections, ledges, running with the Running Shoes, trainers that notice the player, location signs.
-- **Saving**: the menu button opens a small menu with *Save*. With a save game, the game asks *Continue / New Game* at the start.
+- **Wild Pokémon** in grass and caves, with the chance per step counted as in Essentials. A Repel keeps weaker Pokémon away.
+- **Battles** against wild Pokémon and trainers, single and double, on the battle screen of Essentials:
+  - damage with types, same-type bonus, critical hits and stat stages; status problems, confusion, flinching; moves that hit several times, recoil, draining, healing, Protect;
+  - items from the bag, switching, running, catching;
+  - Exp. Points, level-ups, new moves, evolution after the battle, prize money. Who loses blacks out and wakes up in the last Pokémon Center.
+- **Pause menu** with Pokédex, Pokémon, Bag, trainer card and Save:
+  - the party with the summary, switching places, giving and taking held items;
+  - the bag with its pockets: items can be used (medicine, Revive, Rare Candy, evolution stones, TMs and HMs, Repel), given to a Pokémon and tossed;
+  - the Pokédex with its list and entries.
+- **Poké Mart**: buying with a quantity and selling from the bag. **PC** of the Pokémon Centers: depositing and withdrawing Pokémon.
+- **Saving** from the pause menu. With a save game, the game asks *Continue / New Game* at the start.
 
-Not in the export yet: the battle system and the menus of Essentials (pause menu, bag, party, Pokédex, PC, Poké Mart, town map, title screen), field moves, minigames, animations and weather. Where a game needs one of them, it says so and goes on. A trainer battle counts as won, so the events after it run. A wild Pokémon is announced and nothing else happens. Where the player would choose a Pokémon, the first one is taken. Everything that is missing is also listed in the output of Godot.
+Not in the export yet:
+
+- In battles: abilities, held items, weather, move animations. Moves with an effect of their own beyond the list above (Leech Seed, Reflect, Substitute, moves that take two turns ...) only do their damage or say that nothing happened. In Essentials v21.1 these are about 320 of the 740 moves.
+- The Pokégear, the options, the town map and the title screen of Essentials, the item storage of the PC. The Pokémon storage is a list, not boxes.
+- Trading, the move reminder, text input for nicknames, eggs and the Day Care.
+- Field moves, bicycle, fishing, minigames, animations and weather on the map.
+
+Where a game needs one of them, it says so and goes on. Everything that is missing is also listed in the output of Godot.
 
 Also new in the exported files:
 
@@ -91,7 +108,7 @@ Also new in the exported files:
 - Tileset images are cut into blocks of 64 rows that lie side by side. The outdoor tileset of Essentials is 16064 pixels tall. Godot could not show it, and the outdoor maps stayed black.
 - The player has no graphic until the intro chooses a character (`pbChangePlayer`), as in Essentials.
 
-Tested with the example game of Pokémon Essentials v21.1: the intro, the first maps, and every event of all 69 maps started once without a script error.
+Tested with the example game of Pokémon Essentials v21.1: the intro and the first maps are played by a script, and every event of all 69 maps is started once, with the battles, shops and menus it opens (764 events, about 20 battles), without a script error. About 1000 more automatic checks cover the battle rules, the battle screen, the menus, the shop and the PC.
 
 For developers: the code for Pokémon Essentials is in the folder `PBS`. The few places outside of it are marked with the words `POKEMON ESSENTIALS ONLY`.
 
