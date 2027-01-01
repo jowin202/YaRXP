@@ -352,11 +352,18 @@ QHash<QString, QPair<qint64, qint64>> WebExportDialog::fingerprint()
     QHash<QString, QPair<qint64, qint64>> state;
     if (this->db->project_dir.isEmpty()) return state;
     QDir root(this->db->project_dir);
+    WebIgnore ignore(this->db->project_dir);
     for (const QString &rel : WebPlan::project_files(this->db->project_dir))
     {
-        if (WebPlan::skipped(rel) || rel.endsWith(".tmp", Qt::CaseInsensitive) || rel.endsWith("~")) continue;
+        if (WebPlan::skipped(rel) || ignore.matches(rel) || rel.endsWith(".tmp", Qt::CaseInsensitive) || rel.endsWith("~")) continue;
         QFileInfo fi(root.filePath(rel));
         state.insert(rel, {fi.size(), fi.lastModified().toMSecsSinceEpoch()});
+    }
+    //not part of the game, but they change what the browser gets: the rules and the icon
+    for (const QString &extra : {root.filePath(".pkmn2webignore"), WebPlan::web_icon(this->db->project_dir)})
+    {
+        QFileInfo fi(extra);
+        if (!extra.isEmpty() && fi.isFile()) state.insert(root.relativeFilePath(extra), {fi.size(), fi.lastModified().toMSecsSinceEpoch()});
     }
     return state;
 }

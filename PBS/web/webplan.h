@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QByteArray>
 #include <QDateTime>
+#include <QRegularExpression>
 #include <functional>
 
 class RPGDB;
@@ -34,13 +35,33 @@ struct WebEngine
     QString version() const; //"c660304 2026-12-19" or "folder ..."
     QStringList files() const; //relative paths, e.g. "index.html", "assets/index-xyz.js"
     QByteArray read(QString rel) const;
-    //index.html with the start language of the game (<meta name="essentials-lang">), lang "" = English
-    QByteArray index_html(QString lang) const;
+    //index.html with the start language of the game (<meta name="essentials-lang">, lang "" = English)
+    //and a link to the icon of the game, copied next to it as favicon.ico/.png/.svg
+    //(icon_ext = "ico", "png", "svg" or "" without an icon)
+    QByteArray index_html(QString lang, QString icon_ext = QString()) const;
 
     static QString builtin_version();
 
 private:
     QString root;
+};
+
+/*
+ * Files of the game folder that are left out of every export, on top of the fixed rules:
+ * one pattern per line in ".pkmn2webignore" (simplified .gitignore syntax, e.g. "Anleitung/"
+ * or "*.pdf"; "#" starts a comment). Same as ignoreRules() in essential-port/engine/cli/tasks.ts.
+ */
+struct WebIgnore
+{
+    explicit WebIgnore(QString project_dir = QString());
+    bool empty() const { return rules.isEmpty(); }
+    bool matches(QString rel) const;
+
+    //one pattern as a regular expression
+    static QString pattern_regex(QString pattern);
+
+private:
+    QList<QRegularExpression> rules;
 };
 
 struct WebFile
@@ -105,13 +126,19 @@ public:
     QList<WebFile> files;
     int midi_count = 0;        //MIDI tracks without OGG/MP3 (converted or silent)
     int midi_variants = 0;     //transposed versions
+    int ignored_count = 0;     //files left out by .pkmn2webignore
 
     //case-insensitive lookup of a path in the web version, nullptr if missing
     const WebFile *find(QString rel) const;
     QStringList list() const;
 
-    //what does not belong on the web (Windows programs, editor files, backups)
+    //what is never part of the web version: Windows programs, editor files, backups, hidden
+    //files and folders, documents in the main folder, helper files of the Essentials kit
+    //and the icon of the game (it becomes the favicon, see web_icon())
     static bool skipped(QString rel);
+    //the icon of the game for the browser tab: icon.ico, icon.png or icon.svg in the
+    //main folder (absolute path), "" if there is none
+    static QString web_icon(QString project_dir);
     //name of a project file in the web version, the same as the copy gets on disk
     static QString web_name(QString rel);
     //all files of the project, relative and with forward slashes

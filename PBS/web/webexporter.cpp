@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 #include <QSaveFile>
 
 WebExporter::WebExporter(RPGDB *db, Options options) : db(db), opt(options)
@@ -54,6 +55,8 @@ bool WebExporter::run()
     if (this->log)
     {
         this->log(QString("%1 files").arg(plan.files.count()));
+        if (plan.ignored_count)
+            this->log(QString(".pkmn2webignore: %1 files are left out.").arg(plan.ignored_count));
         if (plan.midi_count && midi.ready())
             this->log(QString("%1 MIDI tracks are converted to %2 (%3 transposed versions), SoundFont %4")
                       .arg(plan.midi_count).arg(midi.extension().mid(1).toUpper()).arg(plan.midi_variants)
@@ -68,10 +71,25 @@ bool WebExporter::run()
 bool WebExporter::write_engine(const WebEngine &engine)
 {
     QDir target(this->opt.target);
+    //the icon of the game becomes the icon of the browser tab
+    QString icon = WebPlan::web_icon(this->db->project_dir);
+    QString icon_ext = QFileInfo(icon).suffix().toLower();
+    for (const QString &ext : {QString("ico"), QString("png"), QString("svg")})
+    {
+        QString favicon = target.filePath("favicon." + ext);
+        if (ext != icon_ext) QFile::remove(favicon);
+        else if (!this->copy_if_changed(icon, favicon))
+        {
+            this->warn("Cannot copy the icon " + QFileInfo(icon).fileName());
+            icon_ext.clear();
+        }
+    }
+    this->files_written = 0; //counts the game files
+
     QSet<QString> wanted;
     for (const QString &rel : engine.files())
     {
-        QByteArray data = rel == "index.html" ? engine.index_html(this->opt.lang) : engine.read(rel);
+        QByteArray data = rel == "index.html" ? engine.index_html(this->opt.lang, icon_ext) : engine.read(rel);
         QString path = target.filePath(rel);
         wanted.insert(QDir::cleanPath(path));
         QFile old(path);
@@ -185,7 +203,7 @@ bool WebExporter::write_folder(const WebPlan &plan, MidiRenderer &midi)
     return true;
 }
 
-// ------------------------------------------------------------------ ZIP (stored, no compression)
+// ------------------------------------------------------------------ ZIP
 
 namespace {
 
@@ -211,6 +229,26 @@ quint32 crc32(const QByteArray &data)
 void le16(QByteArray &b, quint16 v) { b.append(char(v & 0xff)); b.append(char(v >> 8)); }
 void le32(QByteArray &b, quint32 v) { le16(b, v & 0xffff); le16(b, v >> 16); }
 
+//formats that are compressed already: deflating them again only costs time (STORED in cli/zip.ts)
+bool stored_in_zip(const QString &name)
+{
+    static const QRegularExpression stored("\\.(png|jpe?g|gif|webp|ogg|oga|opus|mp3|m4a|zip|7z|woff2?)$",
+                                           QRegularExpression::CaseInsensitiveOption);
+    return stored.match(name).hasMatch();
+}
+
+//raw deflate data for a ZIP entry, empty if that is not smaller than the data itself.
+//qCompress() writes 4 bytes with the length and a zlib stream: 2 bytes header, the deflate
+//data, 4 bytes checksum.
+QByteArray deflate_raw(const QByteArray &data)
+{
+    if (data.size() <= 64) return QByteArray();
+    QByteArray z = qCompress(data, 6);
+    if (z.size() < 10) return QByteArray();
+    QByteArray raw = z.mid(6, z.size() - 10);
+    return raw.size() < data.size() ? raw : QByteArray();
+}
+
 } // namespace
 
 bool WebExporter::write_zip(const WebPlan &plan, MidiRenderer &midi)
@@ -230,6 +268,7 @@ bool WebExporter::write_zip(const WebPlan &plan, MidiRenderer &midi)
 
     QByteArray central;
     quint64 offset = 0;
+    qint64 zip_bytes = 0;
     int count = 0, done = 0;
     for (const WebFile &f : plan.files)
     {
@@ -248,7 +287,12 @@ bool WebExporter::write_zip(const WebPlan &plan, MidiRenderer &midi)
         QByteArray data = in.readAll();
         QByteArray name = rel.toUtf8();
         quint32 crc = crc32(data);
-        if (offset + data.size() + name.size() + 30 > 0xffffffffull)
+        //maps, scripts and other data are compressed; the browser unpacks an entry only
+        //when the game needs it
+        QByteArray packed = stored_in_zip(rel) ? QByteArray() : deflate_raw(data);
+        quint16 method = packed.isEmpty() ? 0 : 8;
+        const QByteArray &body = packed.isEmpty() ? data : packed;
+        if (offset + body.size() + name.size() + 30 > 0xffffffffull)
         {
             if (this->log) this->log("The game is larger than 4 GB, too large for a ZIP without ZIP64. Export as a folder.");
             zip.cancelWriting();
@@ -257,28 +301,29 @@ bool WebExporter::write_zip(const WebPlan &plan, MidiRenderer &midi)
 
         QByteArray header;
         le32(header, 0x04034b50);
-        le16(header, 20); le16(header, 0x0800); le16(header, 0); //version, UTF-8 names, stored
+        le16(header, 20); le16(header, 0x0800); le16(header, method); //version, UTF-8 names, stored or deflate
         le16(header, dos_time); le16(header, dos_date);
-        le32(header, crc); le32(header, data.size()); le32(header, data.size());
+        le32(header, crc); le32(header, body.size()); le32(header, data.size());
         le16(header, name.size()); le16(header, 0);
         header.append(name);
 
         le32(central, 0x02014b50);
-        le16(central, 20); le16(central, 20); le16(central, 0x0800); le16(central, 0);
+        le16(central, 20); le16(central, 20); le16(central, 0x0800); le16(central, method);
         le16(central, dos_time); le16(central, dos_date);
-        le32(central, crc); le32(central, data.size()); le32(central, data.size());
+        le32(central, crc); le32(central, body.size()); le32(central, data.size());
         le16(central, name.size()); le16(central, 0); le16(central, 0); le16(central, 0); le16(central, 0);
         le32(central, 0); le32(central, quint32(offset));
         central.append(name);
 
-        if (zip.write(header) != header.size() || zip.write(data) != data.size())
+        if (zip.write(header) != header.size() || zip.write(body) != body.size())
         {
             if (this->log) this->log("Cannot write " + QDir::toNativeSeparators(zip_path));
             zip.cancelWriting();
             return false;
         }
-        offset += header.size() + data.size();
+        offset += header.size() + body.size();
         this->bytes += data.size();
+        zip_bytes += body.size();
         count++;
     }
     if (count > 0xffff)
@@ -305,6 +350,7 @@ bool WebExporter::write_zip(const WebPlan &plan, MidiRenderer &midi)
     this->files_written = count;
     if (this->progress) this->progress(plan.files.count(), plan.files.count());
     if (this->log)
-        this->log(QString("%1 files (%2 MB) -> %3").arg(count).arg(this->bytes / 1e6, 0, 'f', 1).arg(QDir::toNativeSeparators(zip_path)));
+        this->log(QString("%1 files (%2 MB, %3 MB in the ZIP) -> %4").arg(count).arg(this->bytes / 1e6, 0, 'f', 1)
+                  .arg(zip_bytes / 1e6, 0, 'f', 1).arg(QDir::toNativeSeparators(zip_path)));
     return true;
 }

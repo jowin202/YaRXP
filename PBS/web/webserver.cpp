@@ -137,7 +137,8 @@ QByteArray WebServer::mime(QString path)
         {"html", "text/html; charset=utf-8"}, {"js", "text/javascript"}, {"css", "text/css"}, {"json", "application/json"},
         {"png", "image/png"}, {"jpg", "image/jpeg"}, {"jpeg", "image/jpeg"}, {"gif", "image/gif"}, {"bmp", "image/bmp"},
         {"ogg", "audio/ogg"}, {"mp3", "audio/mpeg"}, {"wav", "audio/wav"}, {"mid", "audio/midi"}, {"midi", "audio/midi"},
-        {"ttf", "font/ttf"}, {"otf", "font/otf"}, {"svg", "image/svg+xml"}, {"zip", "application/zip"}, {"txt", "text/plain; charset=utf-8"}};
+        {"ttf", "font/ttf"}, {"otf", "font/otf"}, {"svg", "image/svg+xml"}, {"zip", "application/zip"}, {"txt", "text/plain; charset=utf-8"},
+        {"ico", "image/x-icon"}};
     return types.value(QFileInfo(path).suffix().toLower(), "application/octet-stream");
 }
 
@@ -198,8 +199,17 @@ QByteArray WebServer::file_content(QString path, int &status, QByteArray &type)
         type = mime(f->rel);
         return file.readAll();
     }
+    //the icon of the game as the icon of the browser tab, as the export writes it
+    QString icon = this->opt.db ? WebPlan::web_icon(this->opt.db->project_dir) : QString();
+    QString icon_ext = QFileInfo(icon).suffix().toLower();
+    if (rel == "favicon.ico" || rel == "favicon.png" || rel == "favicon.svg")
+    {
+        QFile file(icon);
+        if (icon_ext != QFileInfo(rel).suffix() || !file.open(QIODevice::ReadOnly)) { status = 404; return QByteArray(); }
+        return file.readAll();
+    }
     if (rel == "index.html")
-        return this->engine->index_html(this->opt.lang);
+        return this->engine->index_html(this->opt.lang, icon_ext);
     QByteArray data = this->engine->read(rel);
     if (data.isNull()) status = 404;
     return data;

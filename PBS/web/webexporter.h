@@ -12,8 +12,10 @@ class RPGDB;
  * (exportWeb() in essential-port/engine/cli/tasks.ts):
  *
  *   index.html, assets/     the engine (start language as <meta name="essentials-lang">)
+ *   favicon.ico/.png/.svg   the icon of the game (icon.* in its main folder), linked in index.html
  *   game/                   the project files of the WebPlan, game/files.json lists them
- *   game.zip                instead of game/: everything in one ZIP (e.g. for itch.io)
+ *   game.zip                instead of game/: everything in one ZIP (e.g. for itch.io); maps, scripts
+ *                           and other data are compressed, images and music are stored as they are
  *
  * Only changed files are copied again, files that are no longer part of the game are
  * removed from game/ (watch mode re-exports on every change).

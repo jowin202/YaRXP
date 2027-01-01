@@ -56,6 +56,20 @@ Pokémon Essentials is not a part of RPG Maker XP. *Editors → PBS Editor* is i
 
 The Godot export is a tool of the PBS editor, so it is hidden with it in other projects.
 
+### Web export
+
+The built-in engine of Essentials Web is the version of 2026-12-26 (before: 2026-12-19). New in the engine:
+
+- The arrow key pressed last decides the direction, as in Essentials. Keys no longer stay pressed after switching to another window or pressing Cmd.
+- Field moves ask for the badges the game's Settings name (`BADGE_FOR_CUT` ..., `FIELD_MOVES_COUNT_BADGES`). A missing badge has its own message.
+- Where the browser allows sound without a key press, the title music plays at once.
+
+New in the export, as in `pkmn2web`:
+
+- **Files that are not part of the game are left out:** hidden files and folders (`.git`, `.github`, `.env` ...), documents in the main folder (`README.md` ...) and the helper files of the Essentials kit (`townmapgen.html`, `mkxp.json` ...). More can be listed in a file `.pkmn2webignore` in the game folder, one pattern per line as in `.gitignore`. The log says how many files the list leaves out. The rules also apply to *Play Project* and the watch mode.
+- **Icon:** an `icon.ico`, `icon.png` or `icon.svg` in the game folder becomes the icon in the browser tab (`favicon.*` next to `index.html`). *Play Project* shows it too.
+- **ZIP:** maps, scripts and other data are compressed, images and music are stored as they are. The ZIP of the example game of Essentials is 83 MB, before 90 MB.
+
 ### Godot export
 
 *PBS Editor → Godot Export* now makes a Godot 4.7 project that runs the game. Before, the exported project showed the maps and let the player walk, but no event did anything. Now you open the folder in Godot, press F5, and the game starts with its intro.

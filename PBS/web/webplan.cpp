@@ -61,14 +61,24 @@ QByteArray WebEngine::read(QString rel) const
     return f.readAll();
 }
 
-//same as withGameLanguage() in essential-port/engine/cli/tasks.ts
-QByteArray WebEngine::index_html(QString lang) const
+//same as withGameLanguage() and withIcon() in essential-port/engine/cli/tasks.ts
+QByteArray WebEngine::index_html(QString lang, QString icon_ext) const
 {
     QString html = QString::fromUtf8(this->read("index.html"));
-    if (lang.isEmpty()) return html.toUtf8();
-    html.remove(QRegularExpression("\\s*<meta name=\"essentials-lang\"[^>]*>", QRegularExpression::CaseInsensitiveOption));
-    html.replace(QRegularExpression("<head>", QRegularExpression::CaseInsensitiveOption),
-                 "<head>\n    <meta name=\"essentials-lang\" content=\"" + lang + "\">");
+    if (!lang.isEmpty())
+    {
+        html.remove(QRegularExpression("\\s*<meta name=\"essentials-lang\"[^>]*>", QRegularExpression::CaseInsensitiveOption));
+        html.replace(QRegularExpression("<head>", QRegularExpression::CaseInsensitiveOption),
+                     "<head>\n    <meta name=\"essentials-lang\" content=\"" + lang + "\">");
+    }
+    html.remove(QRegularExpression("\\s*<link rel=\"icon\"[^>]*>", QRegularExpression::CaseInsensitiveOption));
+    if (!icon_ext.isEmpty())
+    {
+        QString type = icon_ext == "svg" ? " type=\"image/svg+xml\"" : "";
+        int head_end = html.indexOf("</head>", 0, Qt::CaseInsensitive);
+        if (head_end >= 0)
+            html.insert(head_end, "  <link rel=\"icon\" href=\"./favicon." + icon_ext + "\"" + type + ">\n  ");
+    }
     return html.toUtf8();
 }
 
@@ -396,8 +406,86 @@ bool WebPlan::skipped(QString rel)
     static const QRegularExpression skip(
         "\\.(exe|dll|rxproj|url|lnk|bak|psd|xcf|sf2)$|(^|/)(\\.ds_store|thumbs\\.db|desktop\\.ini|\\.git/.*)$|^pbs/[^/]+ backup/",
         QRegularExpression::CaseInsensitiveOption);
-    return skip.match(rel).hasMatch();
+    //NOT_GAME: hidden files and folders (.github, .gitignore, .env ...), Python caches, documents
+    //in the main folder (README.md ...), the helper files of the Essentials kit (town map
+    //generator, notes on animmaker/extendtext, mkxp-z settings) and the icon of the game
+    static const QRegularExpression not_game(
+        "(^|/)(\\.[^/]*|__pycache__)(/|$)|^[^/]+\\.md$|"
+        "^(townmapgen\\.html|knownpoint\\.bmp|selpoint\\.bmp|animmaker\\.txt|extendtext\\.txt|mkxp\\.json|icon\\.(ico|png|svg))$",
+        QRegularExpression::CaseInsensitiveOption);
+    return skip.match(rel).hasMatch() || not_game.match(rel).hasMatch();
 }
+
+QString WebPlan::web_icon(QString project_dir)
+{
+    if (project_dir.isEmpty()) return QString();
+    QDir dir(project_dir);
+    const QStringList names = dir.entryList(QDir::Files);
+    for (const QString &wanted : {QString("icon.ico"), QString("icon.png"), QString("icon.svg")})
+        for (const QString &name : names)
+            if (name.compare(wanted, Qt::CaseInsensitive) == 0) return dir.absoluteFilePath(name);
+    return QString();
+}
+
+// ------------------------------------------------------------------ WebIgnore
+
+//ignorePattern() in essential-port/engine/cli/tasks.ts
+QString WebIgnore::pattern_regex(QString pattern)
+{
+    pattern.replace('\\', '/'); //"docker\" written on Windows
+    bool folder = pattern.endsWith('/');
+    while (pattern.endsWith('/')) pattern.chop(1);
+    bool anchored = pattern.contains('/'); //like .gitignore: a slash ties the pattern to the game folder
+    while (pattern.startsWith('/')) pattern.remove(0, 1);
+    QString re;
+    for (int i = 0; i < pattern.length(); i++)
+    {
+        QChar c = pattern.at(i);
+        if (c == '*' && pattern.mid(i + 1, 1) == "*")
+        {
+            if (pattern.mid(i + 2, 1) == "/")
+            {
+                re += "(?:[^/]+/)*"; //"**/": any number of folders
+                i += 2;
+            }
+            else
+            {
+                re += ".*";
+                i += 1;
+            }
+        }
+        else if (c == '*') re += "[^/]*";
+        else if (c == '?') re += "[^/]";
+        else re += QRegularExpression::escape(QString(c));
+    }
+    return QString(anchored ? "^" : "(?:^|/)") + re + (folder ? "/" : "(?:/|$)");
+}
+
+WebIgnore::WebIgnore(QString project_dir)
+{
+    QFile f(project_dir + "/.pkmn2webignore");
+    if (project_dir.isEmpty() || !f.open(QIODevice::ReadOnly)) return;
+    const QStringList lines = QString::fromUtf8(f.readAll()).split(QRegularExpression("\\r?\\n"));
+    for (const QString &raw : lines)
+    {
+        //names are compared in one Unicode form (macOS lists file names decomposed)
+        QString line = raw.trimmed().normalized(QString::NormalizationForm_C);
+        if (line.isEmpty() || line.startsWith('#')) continue;
+        QRegularExpression re(pattern_regex(line), QRegularExpression::CaseInsensitiveOption);
+        if (re.isValid()) this->rules.append(re);
+    }
+}
+
+bool WebIgnore::matches(QString rel) const
+{
+    if (this->rules.isEmpty()) return false;
+    rel = rel.normalized(QString::NormalizationForm_C);
+    for (const QRegularExpression &re : this->rules)
+        if (re.match(rel).hasMatch()) return true;
+    return false;
+}
+
+// ------------------------------------------------------------------ WebPlan: the file list
 
 QStringList WebPlan::project_files(QString project_dir)
 {
@@ -437,9 +525,15 @@ WebPlan::WebPlan(RPGDB *db, const MidiRenderer &midi)
     QString dir = db->project_dir;
     QStringList all;
     QHash<QString, QString> real; //name in the web version -> name from QDirIterator
+    WebIgnore ignore(dir);
     for (const QString &rel : project_files(dir))
     {
         if (skipped(rel)) continue;
+        if (ignore.matches(rel))
+        {
+            this->ignored_count++;
+            continue;
+        }
         QString name = web_name(rel);
         all.append(name);
         real.insert(name, rel);
